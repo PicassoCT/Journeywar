@@ -852,9 +852,11 @@ end
 function transferUnitStatusToUnit(id,target)
     if not id or not target then return false end
     local hp,maximum,para,capture,progress=Spring.GetUnitHealth(id)
-    local _,targetMax=Spring.GetUnitHealth(target)
-    if not hp or hp<=0 or not maximum or maximum<=0 or not targetMax then return false end
+    if not hp or hp<=0 or not maximum or maximum<=0 then return false end
     Spring.SetUnitExperience(target,Spring.GetUnitExperience(id) or 0)
+    -- Experience can change the new maximum in Recoil.
+    local _,targetMax=Spring.GetUnitHealth(target)
+    if not targetMax then return false end
     Spring.SetUnitHealth(target,{health=targetMax*math.min(1,hp/maximum),capture=capture,
         paralyze=para*targetMax/maximum,build=progress})
     return true

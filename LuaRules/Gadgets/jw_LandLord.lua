@@ -637,11 +637,18 @@ if (gadgetHandler:IsSyncedCode()) then
             validateUnitTable(LandLordTable)
             local delta=getGlobalOffset()
             updateMaxima()
-            if delta~=0 or #LandLordTable>0 or (GG.DynDefMap and next(GG.DynDefMap)) then
+            local working={}
+            for _,entry in ipairs(LandLordTable) do
+                local id=entry[1]
+                if Spring.GetUnitIsActive(id) and not Spring.GetUnitIsStunned(id) then
+                    working[#working+1]=entry
+                end
+            end
+            if delta~=0 or #working>0 or (GG.DynDefMap and next(GG.DynDefMap)) then
                 if not orgTerrainMap[1] then snapshot() end
                 offset=offset+delta
                 insertDynamicDeformationMaps()
-                for _,entry in ipairs(LandLordTable) do deform(entry) end
+                for _,entry in ipairs(working) do deform(entry) end
                 nextTile=0
             end
         end

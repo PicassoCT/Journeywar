@@ -37,39 +37,24 @@ for i = 1, 8, 1 do
     dustEmit[i] = piece(dusty)
 end
 
-local boolAllreadyDead = false
-local boolMurdered = false
-local boolAllreadyDeployed = false
-mexID = -666
-local boolCheckActive = false
-local boolMoving = false
-boolDeploy = false
-boolShortStop = false
-boolLongStop = false
-boolOneThreadOnly = false
-
---Created
-
+include "lib_mine.lua"
+local boolMoving=false
+local teamID=Spring.GetUnitTeam(unitID)
+local function deploy()
+    SetSignalMask(SIG_MINE)
+    Sleep(100)
+    if Spring.GetUnitIsActive(unitID) and not changeMineForm("mdiggmex") then
+        Spring.GiveOrderToUnit(unitID,CMD.ONOFF,{0},{})
+    end
+end
 function script.Activate()
-	 Signal(SIG_WIP)
-    boolDeploy = true
-	 StartThread( makeMex)
+    Signal(SIG_MINE)
+    StartThread(deploy)
     return 1
 end
-
 function script.Deactivate()
-
-    boolDeploy = false
-
+    Signal(SIG_MINE)
     return 0
-end
-
-
-
-local teamID = Spring.GetUnitTeam(unitID)
---gets the Units Position, creates the Mex
-function makeMex()
-		transformUnitInto(unitID, "mdiggMex")
 end
 
 function dirtEmit()
@@ -142,22 +127,7 @@ function workInProgress()
     end
 end
 
-function killMex()
-    if (Spring.ValidUnitID(mexID)) then
-        Spring.DestroyUnit(mexID, false, true) --leave no wreck
-        boolOneThreadOnly = false
-        Show(mdigg)
-        Show(mdwheelcenter)
-        Show(mdwheell)
-        Show(mdwheelr)
-        Show(mdiggroup)
-        Show(mdmeltingp)
-    end
-end
-
-
-
-function Killed()
+function script.Killed(recentDamage,maxHealth)
 
     Signal(SIG_WIP)
 
@@ -200,22 +170,12 @@ end
 
 function script.StartMoving()
     boolMoving = true
-    Signal(SIG_MINE)
-    killMex()
-
-
-    --- -Spring.Echo("StartThread(workInProgress)")
+    Signal(SIG_WIP)
     StartThread(workInProgress)
-
-
-    boolShortStop = false
 end
 
 function script.StopMoving()
-    boolMoving = false
-
-    --- -Spring.Echo("Stoped Moving")
-    boolShortStop = true
+    boolMoving=false
     Signal(SIG_WIP)
     StopSpin(mdwheelcenter, x_axis)
     StopSpin(mdwheell, y_axis)
