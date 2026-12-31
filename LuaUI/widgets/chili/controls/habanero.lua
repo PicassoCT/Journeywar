@@ -680,67 +680,36 @@ function HabaneroButton:Init(bRelativePixelSize)
 end
 --//=============================================================================
 --//=============================================================================
-function CrossProduct(v1, v2)
-	return {x=v1.x*v2.x, y= v1.y *v2.y}
+-- Dynamic command panels use the same local triangle strip for painting
+-- and picking. Their parent widget handles focus and owns screen coordinates.
+function HabaneroButton:FieldShape(w,h,cut)
+    local c=math.min(cut,h*0.45,w*0.25)
+    local vertices={{x=0,y=c},{x=0,y=h},{x=c,y=0},
+        {x=w-c,y=h},{x=w,y=0},{x=w,y=h-c}}
+    return setmetatable({triStrip=vertices,width=w,height=h},{__index=self})
 end
 
-function DotProduct(v1,v2)
-	return v1.x*v2.x + v1.y *v2.y
+function HabaneroButton:DrawField(x,y,color)
+    gl.Color(color)
+    gl.BeginEnd(GL.TRIANGLE_STRIP,function()
+        for _,pt in ipairs(self.triStrip) do gl.Vertex(x+pt.x,y+pt.y) end
+    end)
 end
 
-function SameSide(pPoint,pPointA, pPointB, pPointC)
-	bMinusA={}	
-	bMinusA.x=pPointC.x-pPointB.x
-	bMinusA.y=pPointC.y-pPointB.y
-	
-	p1MinusA={}
-	p1MinusA.x=pPoint.x-pPointB.x
-	p1MinusA.y=pPoint.y-pPointB.y
-	p2MinusA={}	
-	p2MinusA.x=pPointA.x-pPointB.x
-	p2MinusA.y=pPointA.y-pPointB.y
-	
-	cp1 = CrossProduct(bMinusA, p1MinusA)
-	cp2 = CrossProduct(bMinusA, p2MinusA)
-	if DotProduct(cp1, cp2) >= 0 then 
-		return true
-	else 
-		return false 
-	end
+local function edge(a,b,x,y)
+    return (b.x-a.x)*(y-a.y)-(b.y-a.y)*(x-a.x)
 end
--->Rather unelegant tests for every triangle wether the point is inside
-function PointInTriangle(pPoint, pPointA,pPointB,pPointC)
-	
-	if 	SameSide(pPoint,pPointA, pPointB,pPointC) ==true and
-	SameSide(pPoint,pPointB, pPointA,pPointC) ==true and
-	SameSide(pPoint,pPointC, pPointA,pPointB) ==true 
-	then 
-		return true
-	else 
-		return false
-	end
-end
-
-
--->Rather unelegant tests for every triangle wether the point is inside for all points
 function HabaneroButton:BruteForceTriStripTest(x,y)
-	
-	point= {x=x, y= y}
-	
-	for i=3, #self.triStrip, 1 do
-		
-		if PointInTriangle(	point,
-		self.triStrip[i],
-		self.triStrip[i-1],
-		self.triStrip[i-2] ) == true then 
-			
-			return self 
-		end
-	end 
-	
-	return false
+    local strip=self.triStrip
+    for i=3,#strip do
+        local a,b,c=strip[i-2],strip[i-1],strip[i]
+        local d=edge(a,b,c.x,c.y)
+        if d~=0 and edge(a,b,x,y)*d>=0 and edge(b,c,x,y)*d>=0 and edge(c,a,x,y)*d>=0 then
+            return self
+        end
+    end
+    return false
 end
-
 
 --//==============Eventhandling for Button=======================================
 

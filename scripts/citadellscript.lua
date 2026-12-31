@@ -650,7 +650,7 @@ function script.Create()
 
 	Hide(citaim)
 	TableOfPieceGroups = getPieceTableByNameGroups(false, true)
-	Spring.SetUnitNoSelect(unitID,true)
+	-- Humans can issue opening orders during the same landing sequence as AI.
 	 Move(cloudspin,y_axis,1500,0,true)
     Move(sparkcloudemit, y_axis, 0, 0)
     Move(PortalEmit, y_axis, 0, 0, true)

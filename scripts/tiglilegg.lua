@@ -73,7 +73,10 @@ else
     totalGrowthTime = 42000
 end
 
+include "lib_hatch.lua"
 function growInStages()
+    Spring.SetUnitBlocking(unitID,false)
+    while select(5,Spring.GetUnitHealth(unitID)) < 1 do Sleep(150) end
     --Hide
     Hide(eggstage1)
     Hide(eggstage2)
@@ -133,16 +136,7 @@ function growInStages()
         napple = napple - 420
     end
 
-    --Release and Vannish
-    x, y, z = Spring.GetUnitPosition(unitID)
-    Spring.DestroyUnit(unitID, false, true)
-    id = Spring.CreateUnit("jtiglil", x, y, z, 0, teamID)
-
-    transferOrders(unitID, id)
-    for i = 1, 12, 1 do
-        EmitSfx(SpinPoint, 1024) -- fruchtwasser everywhere..
-        Sleep(90)
-    end
+    hatch("jtiglil",SpinPoint)
 end
 
 function script.Create()

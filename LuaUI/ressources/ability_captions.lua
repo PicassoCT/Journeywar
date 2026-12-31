@@ -1,6 +1,5 @@
 return {
 --centrail 
-  ["ccomender"]= {active="UPGRADE \n Show", passive="UPGRADE \n Hide"},
   ["cadvisor"]= {active="Reeducate \n Citizen", passive="Request \nPending"},
   ["cbuilux"]= {active="Alarm On\n Retract\ninto\nGround", passive="Alarm \n Emerge\nfrom\nGround"},
   ["cmbuilux"]= {active="Alarm On\n Retract\ninto\nGround", passive="Alarm \n Emerge\nfrom\nGround"},
@@ -24,7 +23,6 @@ return {
   ["citadell"]= {active="Raise\nShield", passive="Lower\nShield"},
   ["contrain"]= {active="Heal\nUnits", passive="Stop\nHealing"},
   ["cpaxcentrail"]= {active="", passive="Enforce\nCompliance\n via\nHostageblock"},
-  ["comendbonker"]= {active="Conset&\nConfirm", passive="Repeat\nConfirmation"},
   ["csentrynell"]= {active="Activate\n Motionsensor", passive="Deactivate\n Motionsensor"},
   ["chivemind"]= {active="Hyper\n A.I.ctivity", passive="AI-Node\n Ready"},
   ["cefence"]= {active="Mobilize", passive="Mobile"},
@@ -38,6 +36,8 @@ return {
   ["jbeherith"]= {active="Suicide\nstampede", passive="Amok"},
   ["jghostdancer"]= {active="Creating\nDecoys", passive="Decoys\nDeactivated"},
   ["beanstalk"]= {active="Grow\nShield", passive="Unveil"},
+  ["mbeanstalk"]= {active="Cancel rooting", passive="Take root"},
+  ["dbeanstalk"]= {active="Grow shield", passive="Unveil"},
   ["jconcaterpillar"]= {active="Heal\nUnits", passive="Stop\nHealing"},
   ["jskinfantry"]= {active="Ambush\nOn", passive="Ambush\nOff"},
   ["jtiglil"]={active="Ambush\nOn", passive="Ambush\nOff"},

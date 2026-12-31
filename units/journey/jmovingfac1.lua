@@ -1,13 +1,13 @@
 local unitName = "jmovingfac1"
 local unitDef = {
 	name = "Firstborn Unituterus",
-	Description = "Transports the TraFactory, provides visuals <Factory>",
+	Description = "Mobile nursery. Grows eggs that hatch into infantry <Factory>",
 	objectName = "jFirstBorn.s3o",
 	script = "jmobileFactory1.lua",
-	buildPic = "jmovingfac1.png",
-	--costbuildCostMetal = 850,
+	buildPic = "jtrafactory.png",
+	buildCostMetal = 850,
 	buildCostEnergy = 340,
-	buildTime = 50,
+	buildTime = 30,
 	--HealthmaxDamage = 2300,
 	maxDamage = 1200,
 	idleAutoHeal = 3,

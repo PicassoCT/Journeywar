@@ -377,30 +377,7 @@ table.insert(globalBooleans, 2, boolConstantTurn)
 table.insert(boolLocks, 2, boolCTLock)
 
 
-function workInProgress()
-
-
-
-
-    SetSignalMask(SIG_WIP)
-    local spGetUnitHealth = Spring.GetUnitHealth
-    local spSetUnitNoSelect = Spring.SetUnitNoSelect
-    local spSetUnitHealth = Spring.SetUnitHealth
-    while (true) do
-
-        actualHealth = spGetUnitHealth(unitID)
-        if actualHealth == 1 then
-            actualHealth = actualHealth - 1
-            spSetUnitNoSelect(unitID, true)
-            --makes the Unit go home, to the place it was born- west Virginia
-            Spring.DestroyUnit(unitID, false, true)
-        end
-        actualHealth = actualHealth - 1
-        spSetUnitHealth(unitID, actualHealth)
-
-        Sleep(250)
-    end
-end
+include "lib_lifebuilder.lua"
 
 function script.StopBuilding()
     Signal(SIG_WIP)
@@ -411,7 +388,7 @@ function script.StartBuilding(heading, pitch)
 
     Signal(SIG_WIP)
     --Signal(SIG_CHECK)
-    StartThread(workInProgress)
+    StartThread(consumeBuildHealth,SIG_WIP)
 
     SetUnitValue(COB.INBUILDSTANCE, 1)
 end
@@ -947,70 +924,6 @@ function initScript()
     end
 end
 
-
-myTeamID = Spring.GetUnitTeam(unitID)
-function healWhileStandingStill()
-
-    while select(5,Spring.GetUnitHealth(unitID)) < 1 do Sleep(100) end
-
-
-    teamid = Spring.GetUnitTeam(unitID)
-    conTypeTable = getConstructionUnitTypeTable()
-    local ud = UnitDefs
-
-    while true do
-        while boolHealingActive == true do
-
-            StartThread(playThatFunkyHorn)
-            while boolHealingActive == true do
-                boolHealedOne = false
-                x, y, z = Spring.GetUnitPosition(unitID)
-                hp = Spring.GetUnitHealth(unitID)
-                if hp then
-
-                    T = getAllInCircle(x, z, 300, unitID, teamID)
-                    T = process(T,
-                        function(id)
-                            if Spring.GetUnitTeam(id) == myTeamID then
-                                return id
-                            end
-                        end)
-
-                    hp = math.ceil(math.ceil(hp * 0.5) / #T)
-                    hpcopy = hp
-                    if #T > 0 then
-                        for i = 1, #T do
-                            if T[i] then
-                                defID = Spring.GetUnitDefID(T[i])
-                                if defID and (not ud[defID].isBuilding or ud[defID].isBuilding == false) and not conTypeTable[defID] then
-                                    p, maxhp, _, bP = Spring.GetUnitHealth(T[i])
-
-                                    if bP and bP >= 1.0 and p and p < maxhp and maxhp > 400 then
-
-                                        Spring.SetUnitHealth(T[i], p + hp)
-                                        sx, sy, sz = Spring.GetUnitPosition(T[i])
-                                        Spring.SpawnCEG("healtrain", sx, sy + 25, sz, 0, 1, 0, 0)
-                                        if hpcopy - hp < 0 then
-                                            boolYouBroughtThisOnYourself = true
-                                            Spring.DestroyUnit(unitID, false, true)
-                                        else
-                                            Spring.AddUnitDamage(unitID, hp)
-                                            hpcopy = hpcopy - hp
-                                        end
-                                    end
-                                end
-                            end
-                        end
-                    end
-                end
-
-                Sleep(750)
-            end
-            Sleep(100)
-        end
-        Sleep(100)
-    end
-end
 
 --Set PillarHeight Block
 
@@ -1620,7 +1533,7 @@ TableOfPieceGroups = {}
 function script.Create()
 	TableOfPieceGroups = getPieceTableByNameGroups(false, true)
     initPieces()
-    StartThread(healWhileStandingStill)
+    StartThread(builderHealing,"healtrain",playThatFunkyHorn)
    
     Hide(cRailTurn) --hides the Piece of Railway that turns, when the train goes into turnmode
     for i = 1, 7, 1 do

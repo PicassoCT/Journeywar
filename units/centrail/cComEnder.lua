@@ -1,10 +1,10 @@
 local unitName = "ccomender"
 local unitDef = {
 	name = "ComEnder",
-	Description = "you in a armoured Suit. You live only once.< Avatar Unit>",
+	Description = "Spend combat XP on suit upgrades. Losing your last life defeats your team.",
 	objectName = "cComEnder.s3o",
 	script = "cComEnderScript.lua",
-	buildPic = "placeholder.png",
+	buildPic = "comEndBonker.png",
 	--cost
 	buildCostMetal = 1100,
 	buildCostEnergy = 560,
@@ -49,7 +49,7 @@ local unitDef = {
 	trackWidth =64,
 	trackOffset =0,
 	turnInPlace =true,
-	onoffable=true, --used for turning the electricity on/off
+	onoffable=false,
 	Builder = true,
 	ShowNanoSpray = true,
 	CanBeAssisted = false,

@@ -66,7 +66,7 @@ end
 function script.Create()
     Hide(conbigfee0)
     StartThread(moveStateCheck)
-    StartThread(sexualHealing)
+    StartThread(builderHealing,"jhealjourney")
 end
 
 function script.Killed(recentdamage)
@@ -74,85 +74,8 @@ function script.Killed(recentdamage)
     return 1
 end
 
-function building()
-    SetSignalMask(SIG_BUILD)
-    while (boolbuilding == true) do
-        Sleep(125)
-        actualHealth = Spring.GetUnitHealth(unitID)
-        if actualHealth == 1 then
-            actualHealth = actualHealth - 1
-            Spring.SetUnitNoSelect(unitID, true)
-            --makes the Unit go home, to the place it was born- west Virginia
-            Spring.SetUnitHealth(unitID, actualHealth)
-        end
-        actualHealth = actualHealth - 1
-        Spring.SetUnitHealth(unitID, actualHealth)
+include "lib_lifebuilder.lua"
 
-
-
-
-
-        Sleep(125)
-    end
-end
-
-
-myTeamID = Spring.GetUnitTeam(unitID)
-function sexualHealing()
-    while select(5,Spring.GetUnitHealth(unitID)) < 1 do Sleep(100) end
-
-    teamid = Spring.GetUnitTeam(unitID)
-    conTypeTable = getConstructionUnitTypeTable()
-    local ud = UnitDefs
-
-    while true do
-   
-            while boolHealingActive == true do
-                boolHealedOne = false
-                x, y, z = Spring.GetUnitPosition(unitID)
-                hp = Spring.GetUnitHealth(unitID)
-                if hp then
-
-                    T = getAllInCircle(x, z, 300, unitID, teamID)
-                    T = process(T,
-                        function(id)
-                            if Spring.GetUnitTeam(id) == myTeamID then
-                                return id
-                            end
-                        end)
-
-                    hp = math.ceil(math.ceil(hp * 0.5) / #T)
-                    hpcopy = hp
-                    if #T > 0 then
-                        for i = 1, #T do
-                            if T[i] then
-                                defID = Spring.GetUnitDefID(T[i])
-                                if defID and ud[defID].isBuilding == false and not conTypeTable[defID] then
-                                    p, maxhp, _, bP = Spring.GetUnitHealth(T[i])
-
-                                    if bP and bP >= 1.0 and p and p < maxhp and maxhp > 400 then
-
-                                        Spring.SetUnitHealth(T[i], p + hp)
-                                        sx, sy, sz = Spring.GetUnitPosition(T[i])
-                                        Spring.SpawnCEG("jhealjourney", sx, sy + 25, sz, 0, 1, 0, 0)
-                                        if hpcopy - hp < 0 then
-                                            Spring.DestroyUnit(unitID, false, true)
-                                        else
-                                            Spring.AddUnitDamage(unitID, hp)
-                                            hpcopy = hpcopy - hp
-                                        end
-                                    end
-                                end
-                            end
-                        end
-                    end
-                end
-                Sleep(750)
-        end
-        Sleep(100)
-    end
-end
-    boolHealingActive = false
 function script.Activate()
     boolHealingActive = true
     return 1
@@ -177,7 +100,7 @@ function script.StartBuilding(heading, pitch)
     WaitForTurn(center, y_axis)
     boolbuilding = true
     Signal(SIG_BUILD)
-    StartThread(building)
+    StartThread(consumeBuildHealth,SIG_BUILD)
 
     SetUnitValue(COB.INBUILDSTANCE, 1)
 end

@@ -849,16 +849,15 @@ State= Spring.GetUnitStates(orgID)
 end
 
 --> Transfer UnitStats
-function transferUnitStatusToUnit(id, targetID)
-	exP = Spring.GetUnitExperience(id)
-	hp, maxHP, para, cap, bP = Spring.GetUnitHealth(id)
-	newhp, newmaxHP, _, _, _ = Spring.GetUnitHealth(targetID)
-	Spring.SetUnitExperience(targetID, exP)
-	
-	factor = 1 / (hp / maxHP)
-	hp = math.ceil(newmaxHP * factor)
-	
-	Spring.SetUnitHealth(targetID, { health = hp, capture = cap, paralyze = para, build = bP })
+function transferUnitStatusToUnit(id,target)
+    if not id or not target then return false end
+    local hp,maximum,para,capture,progress=Spring.GetUnitHealth(id)
+    local _,targetMax=Spring.GetUnitHealth(target)
+    if not hp or hp<=0 or not maximum or maximum<=0 or not targetMax then return false end
+    Spring.SetUnitExperience(target,Spring.GetUnitExperience(id) or 0)
+    Spring.SetUnitHealth(target,{health=targetMax*math.min(1,hp/maximum),capture=capture,
+        paralyze=para*targetMax/maximum,build=progress})
+    return true
 end
 
 function moveUnitToUnit(id , target, ox, oy, oz)
@@ -5602,8 +5601,10 @@ function PlaySoundByUnitDefID(unitdef, soundfile, loudness, Time, nrOfUnitsParal
 	if not unitdef then return false end
 	if predelay and predelay > 0 then Sleep(predelay) end
 	
-	loud = loudness or 1
+	local loud = loudness or 1
 	if loud == 0 then loud = 1 end
+	Time = Time or 0
+	nrOfUnitsParallel = nrOfUnitsParallel or 1
 	
 	if GG.UnitDefSoundLock == nil then GG.UnitDefSoundLock = {} end
 	if GG.UnitDefSoundLock[unitdef] == nil then GG.UnitDefSoundLock[unitdef] = 0 end

@@ -1,6 +1,7 @@
 ---http://springrts.com/wiki/Weapon_Variables#Cannon_.28Plasma.29_Visuals
 local weaponName = "shotgunnogamble"
 local weaponDef = {
+  weaponType = "Cannon",
   areaOfEffect       = 8,
   avoidFriendly      = true,
   beamTime           = 0.01,
@@ -32,8 +33,8 @@ local weaponDef = {
   texture3           = "empty",
   texture4           = "empty",
   thickness          = 1,
-  tolerance          = 200,
-  turret             = false,
+  tolerance          = 5000,
+  turret             = true,
   weaponTimer        = 1,
   weaponVelocity     = 700,
   damage = {

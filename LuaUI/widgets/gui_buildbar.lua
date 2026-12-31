@@ -172,6 +172,7 @@ local tan         = math.tan
 -- INITIALIZTION FUNCTIONS
 -------------------------------------------------------------------------------
 function widget:Initialize()
+  if Spring.GetSpectatingState() then widgetHandler:RemoveWidget(); return end
   blurFullscreen = ((useBlurShader)and(WG['blur_api'])and(WG['blur_api'].Fullscreen))
   if (useBlurShader)and(blurFullscreen==nil) then
     Spring.Echo('BuildBar Warning: you deactivated the "blurApi" widget, please reactivate it.')

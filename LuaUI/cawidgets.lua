@@ -587,6 +587,8 @@ function widgetHandler:NewWidget()
       __metatable = true,
     })
   end
+  widget.LUAUI_DIRNAME = LUAUI_DIRNAME
+  widget.fontHandler = fontHandler
   widget.WG = self.WG    -- the shared table
   widget.widget = widget -- easy self referencing
 
@@ -1717,7 +1719,7 @@ end
 
 
 function widgetHandler:PlayerAdded(playerID, reason) --when player Join Lobby
-  MessageProcessor:AddPlayer(playerID)
+  if MessageProcessor then MessageProcessor:AddPlayer(playerID) end
   --ListMutedPlayers()
   for _,w in ipairs(self.PlayerAddedList) do
     w:PlayerAdded(playerID, reason)
@@ -1727,7 +1729,7 @@ end
 
 
 function widgetHandler:PlayerChanged(playerID) --when player Change from Spectator to Player or Player to Spectator.
-  MessageProcessor:UpdatePlayer(playerID)
+  if MessageProcessor then MessageProcessor:UpdatePlayer(playerID) end
   for _,w in ipairs(self.PlayerChangedList) do
     w:PlayerChanged(playerID)
   end
@@ -1742,6 +1744,10 @@ function widgetHandler:PlayerRemoved(playerID, reason) --when player Left a Runn
   return
 end
 
+
+function widgetHandler:UnsyncedHeightMapUpdate(...)
+  for _,w in ipairs(self.UnsyncedHeightMapUpdateList) do w:UnsyncedHeightMapUpdate(...) end
+end
 
 function widgetHandler:GameFrame(frameNum)
   for _,w in ipairs(self.GameFrameList) do

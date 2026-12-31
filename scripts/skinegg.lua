@@ -93,7 +93,10 @@ else
 end
 
 
+include "lib_hatch.lua"
 function growInStages()
+    Spring.SetUnitBlocking(unitID,false)
+    while select(5,Spring.GetUnitHealth(unitID)) < 1 do Sleep(150) end
     for i = 1, table.getn(allTheOtherKidsWithThePumpedUpKicks), 1 do
         Hide(allTheOtherKidsWithThePumpedUpKicks[i][1])
     end
@@ -149,19 +152,9 @@ function growInStages()
         napple = napple - 500
     end
 
-    --Release and Vannish
-    x, y, z = Spring.GetUnitPosition(unitID)
-    Explode(eggStage3, SFX.SHATTER + SFX.NO_HEATCLOUD)
-    Spring.DestroyUnit(unitID, false, true)
-    id = Spring.CreateUnit("jskinfantry", x, y, z, 0, teamID)
-
-    transferOrders(unitID, id)
-    for i = 1, 12, 1 do
-        EmitSfx(SpinPoint, 1024) -- fruchtwasser everywhere..
-        Sleep(90)
-    end
+    Explode(eggStage3,SFX.SHATTER+SFX.NO_HEATCLOUD)
+    hatch("jskinfantry",SpinPoint)
 end
-
 
 function script.Create()
 		for i=1, #allTheOtherKidsWithThePumpedUpKicks do

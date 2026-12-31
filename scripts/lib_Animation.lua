@@ -40,32 +40,20 @@ end
 
 
 -->Move Unit to Position
-function MoveUnit(id, px,py,pz, speed,ox,oy,oz )
-ox,oy,oz = ox or 0,oy or 0,oz or 0
-
-if not speed or speed == 0 then 
-	Spring.SetUnitPosition(id,px + ox,py +oy,pz + oz)
-	return
-end
-
-Spring.MoveCtrl.Enable(id,true)
-u={}
-p={x=px,y=py,z=pz}
-u.x,u.y,u.z = Spring.GetUnitPosition(id)
-
-dist= distance(p,u)
-timeInMsSecond = dist/speed
-timeInto = 0
-while distance(p,u) > 0.1 do
-
-	u.x,u.y,u.z = Spring.GetUnitPosition(id)
-	v= mix(p,u,timeInto/timeInMsSecond)
-	Spring.MoveCtrl.SetPosition(id, v.x+ ox, v.y + oy, v.z +oz)
-	timeInto= math.min(timeInMsSecond,timeInto+1)
-	Sleep(1)
-end
-
-Spring.MoveCtrl.Disable(id,true)
+function MoveUnit(id, px, py, pz, speed, ox, oy, oz)
+    local x,y,z = Spring.GetUnitPosition(id)
+    if not x then return end
+    local dx,dy,dz = px+(ox or 0)-x, py+(oy or 0)-y, pz+(oz or 0)-z
+    local distance = math.sqrt(dx*dx+dy*dy+dz*dz)
+    local steps = speed and speed>0 and math.max(1,math.ceil(distance/speed)) or 1
+    Spring.MoveCtrl.Enable(id)
+    for i=1,steps do
+        if not Spring.ValidUnitID(id) or Spring.GetUnitIsDead(id) then return end
+        local t=i/steps
+        Spring.MoveCtrl.SetPosition(id,x+t*dx,y+t*dy,z+t*dz)
+        if i<steps then Sleep(1) end
+    end
+    Spring.MoveCtrl.Disable(id)
 end
 
 -->CombinedWaitForMove
@@ -417,21 +405,17 @@ function tPrad(piecename, xval, yval, zval, speed)
 end
 
 --> synTurns a Piece to arrive at times on all axis
-function syncTurn(unitID, piecename, x_val, y_val, z_val, speed)
-    speed = math.max(speed, 0.0001)
-    maxv = math.max(math.abs(x_val), math.max(math.abs(z_val), math.abs(y_val)))
-    if maxv == 0 then
-        x_deg, y_deg, z_deg = Spring.GetUnitPieceDirection(unitID, piecename)
-        turnSyncInSpeed(piecename, x_val, y_val, z_val, speed, x_deg, y_deg, z_deg)
-        return
-    end
-    times = math.abs(maxv / speed)
-
-    Turn(piecename, x_axis, math.rad(x_val), (times / x_val) * speed)
-    Turn(piecename, y_axis, math.rad(y_val), (times / y_val) * speed)
-    Turn(piecename, z_axis, math.rad(z_val), (times / z_val) * speed)
+function syncTurn(unitID, pieceID, x, y, z, speed)
+    local a,b,c = Spring.UnitScript.GetPieceRotation(pieceID)
+    x,y,z = math.rad(x),math.rad(y),math.rad(z)
+    local dx,dy,dz = math.abs(x-a),math.abs(y-b),math.abs(z-c)
+    local arc = math.max(dx,dy,dz)
+    if arc == 0 then return end
+    local rate = math.max(math.abs(speed),0.0001) / arc
+    Turn(pieceID,x_axis,x,dx*rate)
+    Turn(pieceID,y_axis,y,dy*rate)
+    Turn(pieceID,z_axis,z,dz*rate)
 end
-
 
 function swing(Table, axis, value,reducefactor, endfactor)
 factor= 1.0

@@ -183,41 +183,32 @@ end
 
 
 function waitingGame()
-    while (true) do
-        if boolreVert == true and (Spring.ValidUnitID(unitID)) then
-            Move(center, y_axis, 0, 12)
-            WaitForMove(center, y_axis)
-            if boolreVert == true and (Spring.ValidUnitID(unitID)) then
-                local x, y, z = Spring.GetUnitPosition(unitID)
-                local teamID = Spring.GetUnitTeam(unitID)
-                mexID = Spring.CreateUnit("dbeanstalk", x, y, z, 0, teamID)
-				transferUnitStatusToUnit(unitID, mexID)
-                GG.UnitsToSpawn:PushCreateUnit("jbeanstalkplate", x, y, z, 0, teamID)
-
-                Spring.DestroyUnit(unitID, false, true)
+    while true do
+        Sleep(250)
+        if boolreVert then
+            Move(center,y_axis,0,12)
+            WaitForMove(center,y_axis)
+            if boolreVert then
+                local x,y,z=Spring.GetUnitPosition(unitID)
+                local team=Spring.GetUnitTeam(unitID)
+                local root=Spring.CreateUnit("dbeanstalk",x,y,z,0,team)
+                if root then
+                    transferUnitStatusToUnit(unitID,root)
+                    GG.UnitsToSpawn:PushCreateUnit("jbeanstalkplate",x,y,z,0,team)
+                    Spring.DestroyUnit(unitID,false,true)
+                    return
+                end
+                Sleep(1000)
             end
         end
-
-
-
-
-        Sleep(1000)
     end
 end
-
 function script.Activate()
-    boolreVert = false
-
-    --boolUnDeployed=false
-    --boolSafetyFirst=true
+    if boolreVert then Move(center,y_axis,180,12) end
+    boolreVert=false
     return 1
 end
-
 function script.Deactivate()
-    boolreVert = true
-    --if boolSafetyFirst==true then
-    --boolUnDeployed=true
-    --end
-    --Place Unmorpher here
+    boolreVert=true
     return 0
 end

@@ -5,7 +5,7 @@ local unitDef = {
 	Description = " stores and returns Matter. Corrodes Units nearby. <Energy>",
 	objectName = "emptyObjectIsEmpty.s3o",
 	script = "jLspawnScript.lua",
-	buildPic = "jtreel.png",
+	buildPic = "jtree4.png",
 	--cost
 	buildCostMetal = 100,
 	buildCostEnergy = 50,

@@ -2,7 +2,7 @@ local unitName = "jtiglil"
 
 local unitDef = {
 	name = "Tiger Lily",
-	Description = "close Combatant with nano-structure solvent drenched Blades <Assault>",
+	Description = "Cloak while still for 30s. Move or strike to unleash 9s of rapid blade attacks. Taking damage breaks preparation. <Assault>",
 	objectName = "tigLil.s3o",
 	script = "tiglilscript.lua",
 	buildPic = "jtiglil.png",
@@ -33,7 +33,7 @@ local unitDef = {
 	cloakCost=0.01,
 	cloakCostMoving =999,
 	minCloakDistance =15,
-	onoffable=true,
+	onoffable=false,
 	
 	selfDestructAs= [[NOWEAPON]],
 	explodeAs = [[NOWEAPON]],

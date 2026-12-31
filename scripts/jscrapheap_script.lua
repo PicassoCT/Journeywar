@@ -686,7 +686,7 @@ function TimeOfMyLife()
 
     foo = function(pieces)
         dice = math.random(-1, 1)
-        dice = (dice / math.abs(dice)) * -20
+        dice = dice * -20
         Turn(pieces, x_axis, math.rad(dice), 0)
     end
 

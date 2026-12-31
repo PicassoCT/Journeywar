@@ -15,7 +15,6 @@ local unitDef = {
 	maxwaterdepth=80,
 	canSubmerge=true,
 	--Movement
-	MaxVelocity=0.3,
 	Acceleration = 0.1,
 	BrakeRate = 0.05,
 	FootprintX = 2,
@@ -32,7 +31,7 @@ local unitDef = {
 	CanBeAssisted = true,
 	CanReclaim=true,	
 	workerTime = 0.2,
-	buildDistance = 50,
+	buildDistance = 110,
 	terraformSpeed = 350,
 	Builder = true,
 	selfDestructAs ="defaultweapon",

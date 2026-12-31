@@ -39,11 +39,11 @@ MovementClass = "Default2x2",
 radardistance=150,
 sightDistance = 700,
 
-EnergyStorage = 200,
-	EnergyUse = 15,
-	MetalStorage = 200,
-	EnergyMake = 75, 
-	MakesMetal = 5, 
+EnergyStorage = 0,
+	EnergyUse = 0,
+	MetalStorage = 0,
+	EnergyMake = 0, 
+	MakesMetal = 0, 
 	MetalMake = 0,	
 
 

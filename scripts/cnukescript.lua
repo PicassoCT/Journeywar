@@ -282,7 +282,7 @@ function damageFunction()
 
                 x, y, z = Spring.GetUnitPosition(proChoice[i])
                 ldistance = math.sqrt((piecePosX - x) * (piecePosX - x) + (piecePosY - y) * (piecePosY - y) + (piecePosZ - z) * (piecePosZ - z))
-                Spring.AddUnitDamage(proChoice[i], fixDamage + math.ceil(10000 / ldistance))
+                Spring.AddUnitDamage(proChoice[i], fixDamage + math.ceil(10000 / math.max(1,ldistance)))
                 --leave no wreck
             end
         end

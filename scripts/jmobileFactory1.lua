@@ -119,6 +119,7 @@ function newFactory()
     local x, y, z = Spring.GetUnitPosition(unitID)
     teamID = Spring.GetUnitTeam(unitID)
     factoryID = Spring.CreateUnit("jtrafactory", x, y + 40, z + 20, 0, teamID)
+    if not factoryID then return end
     GG.JFactorys[factoryID] = {}
     GG.JFactorys[factoryID][1] = unitID
     GG.JFactorys[factoryID][2] = false
@@ -130,6 +131,7 @@ end
 
 boolLaunch = false
 function launchBuilding(delayTime)
+    delTime = delayTime or 1000
     boolLaunch = true
 end
 
@@ -197,7 +199,7 @@ function updateBoolisBuilding()
     end
 
     while true do
-        if GG.JFactorys[factoryID][2] == true then
+        if GG.JFactorys[factoryID] and GG.JFactorys[factoryID][2] == true then
             --Spring.Echo("JW:Firstborn:Building")
             boolBuilding = true
         else
@@ -214,14 +216,16 @@ function moveFactory()
     local spGetUnitPosition = Spring.GetUnitPosition
     local spMovCtrlSetPos = Spring.MoveCtrl.SetPosition
     local spValidUnitID = Spring.ValidUnitID
-    local LGetUnitPieceRotation = GetUnitPieceRotation
-    local LUpdateUnitPosition = UpdateUnitPosition
-
-    while (true) do
-        if (not spValidUnitID(factoryID)) then newFactory() end
-        local x, y, z = spGetUnitPosition(unitID)
-        spMovCtrlSetPos(factoryID, x, y + 50, z + 2)
-        Sleep(50)
+    while select(5,Spring.GetUnitHealth(unitID)) < 1 do Sleep(100) end
+    while true do
+        if not factoryID or not spValidUnitID(factoryID) then newFactory() end
+        if factoryID then
+            local x,y,z = spGetUnitPosition(unitID)
+            spMovCtrlSetPos(factoryID,x,y+50,z+64)
+            Sleep(66)
+        else
+            Sleep(1000)
+        end
     end
 end
 
@@ -302,8 +306,10 @@ end
 
 function script.Killed(recentDamage, maxHealth)
 
-    Spring.DestroyUnit(factoryID, true, false)
-    GG.JFactorys[factoryID] = nil
+    if factoryID and Spring.ValidUnitID(factoryID) then
+        GG.JFactorys[factoryID] = nil
+        Spring.DestroyUnit(factoryID,true,false)
+    end
     createCorpseJBuilding(unitID, recentDamage)
     return 0
     --- -Spring.Echo ("He is dead, Jim!")
@@ -551,7 +557,7 @@ end
 function script.Create()
     Spring.SetUnitNoSelect(unitID, true)
     x, y, z = Spring.GetUnitPosition(unitID)
-    Spring.SetUnitMoveGoal(unitID, x - 20, y, z)
+    StartThread(moveFactory)
     Hide(flare)
 
     Turn(blarot1, y_axis, math.rad(28.3), 0)
@@ -646,16 +652,11 @@ function moveIt()
     end
 end
 
-justOnce = true
+
 function script.StartMoving()
     Signal(SIG_MOVE)
     StartThread(moveIt)
-    if justOnce == true then
-        StartThread(moveFactory)
-        justOnce = false
-    end
 end
-
 
 function legs_down()
     for i = 1, table.getn(feetFetish), 1 do

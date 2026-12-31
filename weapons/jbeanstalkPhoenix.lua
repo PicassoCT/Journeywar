@@ -27,7 +27,6 @@ local weaponDef = {
 
     --Physic/flight path
 
-    reloadtime = 5,
     weaponVelocity = 500,
     startVelocity = 150,
     weaponAcceleration = 150,
@@ -59,10 +58,10 @@ local weaponDef = {
 
     --- -DAMAGE
     damage = {
-        default = 450,
-        heavyarmor = 350,
+        default = 190,
+        heavyarmor = 160,
     },
-    areaOfEffect = 100,
+    areaOfEffect = 48,
     craterMult = 0,
 
     --?FIXME***
