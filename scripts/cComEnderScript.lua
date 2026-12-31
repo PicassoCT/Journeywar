@@ -1779,23 +1779,66 @@ local function maintain()
     end
 end
 
-local function escape()
+function pilotAim(angle)
+    Turn(bb05,y_axis,angle,7)
+    if rank.SNIPER>0 then Turn(sniper,y_axis,angle,4) end
+end
+
+local function escape(gx,gz,jets)
     local x,y,z=Spring.GetUnitPosition(unitID)
-    local gx,_,gz=Spring.GetTeamStartPosition(Spring.GetUnitTeam(unitID))
+    if not gx then gx,_,gz=Spring.GetTeamStartPosition(Spring.GetUnitTeam(unitID)) end
     local dx,dz=gx-x,gz-z
-    local fraction=math.min(1,120*rank.EJECTPOD/math.max(1,math.sqrt(dx*dx+dz*dz)))
+    local reach=120*rank.EJECTPOD
+    local fraction=math.min(1,reach/math.max(1,math.sqrt(dx*dx+dz*dz)))
     dx,dz=dx*fraction,dz*fraction
-    local ey=Spring.GetGroundHeight(x+dx,z+dz)
+    local px,pz=x,z
+    local lastX,lastZ=x,z
+    local angle=Spring.GetUnitHeading(unitID)*math.pi/32768
+    local height,v=0,0
     Spring.MoveCtrl.Enable(unitID)
-    for i=1,45 do
-        local t=i/45
-        local px,pz=x+t*dx,z+t*dz
-        local py=math.max(y+(ey-y)*t,Spring.GetGroundHeight(px,pz))+4*140*t*(1-t)
-        Spring.MoveCtrl.SetPosition(unitID,px,py,pz)
+    for i=1,60 do
+        local t=math.min(1,i/45)
+        if jets then
+            local c=GG.PilotControl and GG.PilotControl[unitID]
+            if c then
+                angle=angle-c.turn*0.055
+                local step=i<=45 and c.drive*reach/45 or 0
+                px,pz=px+step*math.sin(angle),pz+step*math.cos(angle)
+                px=math.max(1,math.min(Game.mapSizeX-1,px))
+                pz=math.max(1,math.min(Game.mapSizeZ-1,pz))
+            end
+            if c and c.jets and i<=25 then v=math.min(7,v+1.6) else v=v-0.9 end
+            height=math.max(0,height+v)
+        else
+            px,pz=x+t*dx,z+t*dz
+            height=560*t*(1-t)
+        end
+        local ground=Spring.GetGroundHeight(px,pz)
+        if ground>=0 and Spring.TestMoveOrder(hull.id,px,ground,pz,0,0,0,true,true,true) then
+            lastX,lastZ=px,pz
+        end
+        if height<=0 and i>1 then break end
+        Spring.MoveCtrl.SetPosition(unitID,px,ground+height,pz)
         Sleep(33)
     end
+    Spring.MoveCtrl.SetPosition(unitID,lastX,Spring.GetGroundHeight(lastX,lastZ),lastZ)
     Spring.MoveCtrl.Disable(unitID)
     jumping=false
+    chassis()
+end
+
+local function startEscape(gx,gz,jets)
+    if jumping or rank.EJECTPOD==0 or Spring.GetGameFrame()<escapeFrame
+        or Spring.GetUnitTransporter(unitID) or Spring.MoveCtrl.IsEnabled(unitID) then return end
+    jumping=true
+    escapeFrame=Spring.GetGameFrame()+900
+    publish("jw_jump_ready",escapeFrame)
+    StartThread(escape,gx,gz,jets)
+end
+function pilotJump(gx,gz,jets)
+    local x,_,z=Spring.GetUnitPosition(unitID)
+    if not jets and (gx-x)^2+(gz-z)^2>(120*rank.EJECTPOD)^2 then return end
+    startEscape(gx,gz,jets)
 end
 local flashing=false
 local function flash()
@@ -1815,9 +1858,7 @@ function script.HitByWeapon(x,z,weapon,damage)
     if rank.ARMOR==4 and not flashing then StartThread(flash) end
     if rank.EJECTPOD>0 and not jumping and hp>damage and hp-damage<maxhp*0.25
        and Spring.GetGameFrame()>=escapeFrame and not Spring.GetUnitTransporter(unitID) then
-        jumping=true
-        escapeFrame=Spring.GetGameFrame()+900
-        StartThread(escape)
+        startEscape()
     end
     return damage
 end
@@ -1826,7 +1867,7 @@ local function standby()
     Sleep(7000)
     spPlaySoundFile("sounds/cComEnder/comEnder"..math.random(1,5)..".wav",0.7)
     while true do
-        if not boolWalking and not Spring.GetUnitCurrentCommand(unitID) then idle(0.15) end
+        if not boolWalking and not (GG.PilotControl and GG.PilotControl[unitID]) and not Spring.GetUnitCurrentCommand(unitID) then idle(0.15) end
         Sleep(1000)
     end
 end
@@ -1865,6 +1906,8 @@ local muzzles={glaunch,glaunch,glaunch,sniper,SMG_EMIT1,Eater[1],MagneticSh,You,
 local rounds={1,1,1,0.5,0.1,1,1,0.1,3,1,0.1,0.1,0.1,0.1}
 local recoil={0.35,0.35,0.35,0.5,0.1,0.25,0.35,0.25,0.1,0,0.05,0.05,0.05,0.05}
 local function ready(n)
+    local rider=GG.PilotControl and GG.PilotControl[unitID]
+    if rider and (not rider.fire or not rider.slots[n]) then return false end
     local level=rank[spec.slots[n].key]
     if level==0 or jumping or stability<1 or ammo+1e-6<rounds[n] then return false end
     if n<=3 then return level==n end

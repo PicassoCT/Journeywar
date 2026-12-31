@@ -19,6 +19,7 @@ local unitDef = {
 	FootprintZ = 5,
 	MaxSlope = 4,
 	MaxVelocity = 2.5,
+	MaxReverseVelocity = 2.0,
 	MaxWaterDepth = 0,
 	MovementClass = "Default2x2",
 	TurnRate = 300,

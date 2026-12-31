@@ -9,7 +9,7 @@ local list={
     {"RADAR","Radar",5,"Extends radar by 250 per rank."},
     {"STEALTH","Stealth",4,"Offsets one energy per second of cloak upkeep per rank."},
     {"AMMOFAC","Ammo plant",5,"Regenerates 0.1 rounds per second per rank."},
-    {"EJECTPOD","Eject pod",3,"Below 25% hull, jump toward your base. Each rank adds 120 range. 30s recovery."},
+    {"EJECTPOD","Eject pod",3,"J targets a jump. Hold Space for jets. Auto-escape below 25% shares the 30s cooldown. +120 range per rank."},
     {"LAZARUS","Lazarus",3,"Spend one charge on death to return near your start. Lose the last suit and your team falls."},
     {"SUBMG","SMG",3,"Short-range automatic fire against ground and air.",{5},1},
     {"SHOTGUN","Scrap gun",3,"Damage charges the shotgun. Includes the short-range tractor.",{7,8}},

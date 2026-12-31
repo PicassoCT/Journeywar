@@ -49,6 +49,8 @@ end
 -- can pass over small units. Splash hits must never grab bystanders.
 function GG.TractorShot(gun)
     local cmd,_,tag,id,y=Spring.GetUnitCurrentCommand(gun)
+    local rider=GG.PilotControl and GG.PilotControl[gun]
+    if rider then cmd,tag,id,y=CMD.ATTACK,rider.trigger,rider.target,nil end
     if cmd~=CMD.ATTACK or y or not alive(id) or pulled[id] or launched[id] or GG.NotifyBlockShot(gun) then return end
     local team=Spring.GetUnitTeam(id)
     local def=UnitDefs[Spring.GetUnitDefID(id)]
@@ -83,6 +85,12 @@ local function pull(gun,job,frame)
     local id=job.id
     if not alive(gun) or not alive(id) then release(gun,job); return end
     local cmd,_,tag,x,_,z=Spring.GetUnitCurrentCommand(gun)
+    local rider=GG.PilotControl and GG.PilotControl[gun]
+    if rider then
+        tag=rider.trigger
+        cmd=rider.fire and CMD.ATTACK or nil
+        x,z=rider.x,rider.z
+    end
     local ax,ay,az=Spring.GetUnitPosition(gun)
     ay=ay+math.max(35,Spring.GetUnitHeight(id)/2+5)
     if job.held then
@@ -104,7 +112,7 @@ local function pull(gun,job,frame)
         Spring.TransferUnit(id,gaia,false)
         Spring.SetUnitNeutral(id,true)
         Spring.GiveOrderToUnit(id,CMD.STOP,{},{})
-        Spring.GiveOrderToUnit(gun,CMD.REMOVE,{job.tag},{})
+        if not rider then Spring.GiveOrderToUnit(gun,CMD.REMOVE,{job.tag},{}) end
         status(gun,2)
     else
         mc.SetPosition(id,px+3*dx/dist,py+3*dy/dist,pz+3*dz/dist)

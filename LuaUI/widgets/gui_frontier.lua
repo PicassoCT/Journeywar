@@ -7,6 +7,34 @@ local captions=VFS.Include("LuaUI/ressources/ability_captions.lua")
 local equipment=VFS.Include("gamedata/comender.lua")
 local upgrades=equipment.list
 local suitPanel=VFS.Include("LuaUI/ressources/comender_panel.lua")
+local pilot=VFS.Include("LuaUI/ressources/comender_pilot.lua")
+local hangarDef=UnitDefNames.comendbonker.id
+local suitDef=UnitDefNames.ccomender.id
+local alertUntil=-1
+local function warn()
+    alertUntil=Spring.GetGameFrame()+300
+end
+local function warningBanner(w,h,s)
+    local x=(w-632*s)/2
+    local y=h-158*s
+    gl.Color(0.06,0.036,0.019,0.97)
+    gl.Rect(x,y,x+632*s,y+62*s)
+    gl.Color(1,0.57,0.16,1)
+    gl.Rect(x,y,x+4*s,y+62*s)
+    gl.Text("PILOT CONTRACT    /    PERSONAL RISK",x+17*s,y+38*s,15*s,"o")
+    gl.Color(1,0.96,0.89,1)
+    gl.Text("Once deployed, your death defeats your team unless you have a Lazarus charge.",x+17*s,y+14*s,14*s,"o")
+end
+function widget:UnitCreated(id,def,team)
+    if team==Spring.GetMyTeamID() and (def==hangarDef or def==suitDef) then warn() end
+end
+function widget:UnitFinished(id,def,team)
+    if team==Spring.GetMyTeamID() and def==hangarDef then warn() end
+end
+function widget:CommandNotify(cmd)
+    if cmd==-hangarDef then warn() end
+    return pilot.id~=nil
+end
 local shapes={}
 local function plate(w,h)
     local proto=WG.Chili and WG.Chili.HabaneroButton
@@ -58,6 +86,7 @@ function widget:Initialize()
 end
 -- Frame the landing once. Leave later camera changes to the player.
 function widget:GameFrame(frame)
+    if pilot.id and frame%9==0 then pilot:input() end
     if frame~=5 or Spring.GetSpectatingState() then return end
     local x,y,z=Spring.GetTeamStartPosition(Spring.GetMyTeamID())
     if x and x>0 and z>0 then
@@ -66,17 +95,34 @@ function widget:GameFrame(frame)
         if bases[1] and #Spring.GetSelectedUnits()==0 then Spring.SelectUnitArray({bases[1]}) end
     end
 end
-function widget:SelectionChanged()
+function widget:SelectionChanged(selected)
     upgrading=false
+    if pilot.id and selected and (#selected~=1 or selected[1]~=pilot.id) then pilot:exit() end
 end
-function widget:KeyPress(key)
+function widget:Shutdown() pilot:exit() end
+function widget:Update(dt) pilot:update(dt,width,height) end
+function widget:KeyPress(key,mods,isRepeat)
     if key==27 and upgrading then upgrading=false; return true end
+    if pilot:key(key,mods or {},isRepeat,true) then
+        zone,upgrading=nil,false
+        return true
+    end
+end
+function widget:KeyRelease(key,mods)
+    if pilot.id then return pilot:key(key,mods or {},false,false) end
+end
+function widget:MouseWheel(up)
+    if pilot.id then return pilot:wheel(up) end
+end
+function widget:MouseRelease(x,y,button)
+    if pilot.id then return pilot:mouse(x,y,button,false) end
 end
 function widget:IsAbove(x,y)
-    return hit(x,y)~=nil
+    return pilot.id~=nil or hit(x,y)~=nil
 end
 function widget:MousePress(x,y,button)
     if Spring.GetSpectatingState() then return false end
+    if pilot.id then return pilot:mouse(x,y,button,true) end
     local r=hit(x,y)
     if r then
         zone=nil
@@ -86,6 +132,7 @@ function widget:MousePress(x,y,button)
             if button==1 and Spring.GetSelectedUnits()[1]==r.owner then
                 Spring.SendLuaRulesMsg("UPG|"..r.owner.."|"..r.upgrade)
             end
+        elseif r.pilot and button==1 then pilot:toggle()
         elseif r.toggle then upgrading=not upgrading
         elseif r.hangar then
             local stage=Spring.GetUnitRulesParam(r.hangar,"jw_hangar") or 0
@@ -95,6 +142,7 @@ function widget:MousePress(x,y,button)
                 Spring.GiveOrderToUnit(r.hangar,CMD.ONOFF,{stage==2 and active and 0 or 1},{})
             end
         elseif r.id then
+            if r.id==-hangarDef then warn() end
             local index=Spring.GetCmdDescIndex(r.id)
             if index then
                 local alt,ctrl,meta,shift=Spring.GetModKeyState()
@@ -159,6 +207,11 @@ function widget:DrawScreen()
     local _,active=Spring.GetActiveCommand()
     local tooltip
     local s=scale
+    local stage=def and def.id==hangarDef and Spring.GetUnitRulesParam(id,"jw_hangar")
+    if active==-hangarDef or (stage and (stage==1 or stage==2)) or Spring.GetGameFrame()<alertUntil then
+        warningBanner(width,height,s)
+    end
+    if pilot.id then pilot:draw(width,height,s,box,label); return end
     local function button(r,x,y,w,h,caption,tip)
         r.x,r.y,r.w,r.h=x,y,w,h
         if not (r.id and r.id<0) then r.shape=plate(w,h) end
@@ -204,6 +257,7 @@ function widget:DrawScreen()
             label(state==2 and "Tractor loaded   /   Attack a point to launch" or "Tractor pulling",
                 350*s,18*s,14*s,amber)
         end
+        table.insert(actions,1,{pilot=true,name="Pilot [E]",disabled=#selected~=1,tooltip="Enter direct control. E returns to strategy. Death without Lazarus defeats your team."})
         table.insert(actions,1,{toggle=true,name="Upgrades",tooltip="Spend 1 XP per rank. Each enemy combat troop killed by this suit grants 1/"..equipment.killsPerRank.." bonus XP."})
     end
     if def.name=="comendbonker" then
@@ -270,7 +324,7 @@ function widget:DrawScreen()
             name=cmd.params[2+(tonumber(cmd.params[1]) or 0)] or name
         end
         name=name:gsub("\n"," ")
-        button({id=cmd.id,toggle=cmd.toggle,disabled=disabled,hangar=hangar},left+((i-1)%cols)*90*s,baseY+math.floor((i-1)/cols)*31*s,87*s,28*s,name,tip or name)
+        button({id=cmd.id,toggle=cmd.toggle,disabled=disabled,hangar=hangar,pilot=cmd.pilot},left+((i-1)%cols)*90*s,baseY+math.floor((i-1)/cols)*31*s,87*s,28*s,name,tip or name)
     end
     local y=baseY+rows*31*s
     if #cards>0 then
