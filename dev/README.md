@@ -40,6 +40,8 @@ Read the [equipment guide and design notes](design/04-comender.md), inspect the 
 
 ## Development
 
+* [Strider locomotion](design/07-strider.md) describes the terrain and gait rules. Run `python3 tests/strider-model.py` for the mesh check and `./tests/strider.sh` for the isolated Recoil scenario.
+
 * [Art and play direction](design/01-art-and-play.md) and [simulation contracts](design/02-simulation.md) guided the work. [Repair notes](design/03-repairs.md) map the changes to source.
 * [Test results and limits](reports/RESULTS.md) include timings, match outcomes, an earlier interface and current captures.
 * `lua5.2 tests/check.lua` runs the fast Lua checks and the isolated terrain comparison. `./benchmark.sh` also runs five headless matches and writes a timestamped directory under `reports/`. Run `./tests/rotate.sh` for two additional starts on the north–south axis. The benchmark requires Python 3, Lua 5.2 and GNU timeout.
