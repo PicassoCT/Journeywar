@@ -186,9 +186,9 @@ end
 function shield()
 	SetSignalMask(SIG_SHIELD)
 	Sleep(500)
-	Spring.SetUnitShieldState(unitID, 1, true)
+	Spring.SetUnitShieldState(unitID, 2, true)
 	Sleep(22000)
-	Spring.SetUnitShieldState(unitID, 1, false)
+	Spring.SetUnitShieldState(unitID, 2, boolShieldActive)
 end
 
 
@@ -642,7 +642,7 @@ function reEntry()
 	Spin(bshelix, y_axis, math.rad(4.2), 0.2)
 	tableOfPieces = {}
 	tableOfPieces = Spring.GetUnitPieceList(unitID)
-	showAll(unitid)
+	showAll(unitID)
 	
 	for i = 1, 6, 1 do
 		Hide(dirt[i])
@@ -686,10 +686,10 @@ function script.Create()
 	
 	Turn(bsholo, y_axis, math.rad(-90), 0)
 	hideAll(unitID)
-	Spring.SetUnitNoSelect(unitID,true)
+	-- Humans can issue opening orders during the same landing sequence as AI.
 	if defID == UnitDefNames["beanstalk"].id then
 		greatEntry()
-	elseif defid == UnitDefNames["dbeanstalk"].id then
+	elseif defID == UnitDefNames["dbeanstalk"].id then
 		reEntry()
 	end
 	
@@ -721,40 +721,38 @@ end
 
 boolShieldActive = false
 boolEntryOver = false
-UnrootComandDefID= UnitDefNames["jbeanstalkunroot"].id
+local unroot=UnitDefNames.jbeanstalkunroot.id
 function waitingGame()
-	while boolEntryOver == false do Sleep(500) end
-	while (true) do
-		buid= Spring.GetUnitIsBuilding(unitID)
-		if buid then
-			buildingDefID= Spring.GetUnitDefID(buid)
-			if buildingDefID and buildingDefID == UnrootComandDefID then
-				local x, y, z = Spring.GetUnitPosition(unitID)
-				local teamID = Spring.GetUnitTeam(unitID)
-				mexID = Spring.CreateUnit("mbeanstalk", x, y, z, 0, teamID)
-				Spring.SetUnitNoBlocking(mexID,true)
-				transferUnitStatusToUnit(unitID, mexID)				
-				Spring.DestroyUnit(unitID, false, true)
-		
-			end
-		end
-	Sleep(1000)
-	end
+    while not boolEntryOver do Sleep(500) end
+    while true do
+        local token=Spring.GetUnitIsBuilding(unitID)
+        -- The marker may finish between polls. Check the head of the queue
+        -- as well, so a queued uproot waits its turn even at zero energy.
+        local marker=token and Spring.GetUnitDefID(token)==unroot
+        if marker or Spring.GetUnitCurrentCommand(unitID)==-unroot then
+            local x,y,z=Spring.GetUnitPosition(unitID)
+            local mobile=Spring.CreateUnit("mbeanstalk",x,y,z,0,Spring.GetUnitTeam(unitID))
+            if mobile then
+                transferUnitStatusToUnit(unitID,mobile)
+                if marker then Spring.DestroyUnit(token,false,true) end
+                Spring.DestroyUnit(unitID,false,true)
+                return
+            end
+        end
+        Sleep(150)
+    end
 end
 
 function script.Activate()
-	boolShieldActive = false
-
-	return 1
+    boolShieldActive=true
+    Spring.SetUnitShieldState(unitID,2,true)
+    return 1
 end
-
 function script.Deactivate()
-	boolShieldActive = false
-
-	return 0
+    boolShieldActive=false
+    Spring.SetUnitShieldState(unitID,2,false)
+    return 0
 end
-
-
 
 -------- BUILDING---------
 function script.StopBuilding()
@@ -840,7 +838,7 @@ function beanstalkShieldHit(  proID, proOwnerdID, shieldEmitterWeaponNum, shield
 		enabled, shieldpower = Spring.GetUnitShieldState(unitID, 2)
         weaponDefID = Spring.GetProjectileDefID(proID)  
 		
-        if convertibleWeaponTypes[weaponDefID] and 
+        if enabled and shieldpower and convertibleWeaponTypes[weaponDefID] and 
 				shieldpower > SHIELD_COST_CONVERTPROJ then
 	
 			Spring.SetUnitShieldState(unitID, 2, true, shieldpower - SHIELD_COST_CONVERTPROJ)		
@@ -852,5 +850,5 @@ function beanstalkShieldHit(  proID, proOwnerdID, shieldEmitterWeaponNum, shield
 			Spring.DeleteProjectile(proID)
 
 		end
-	echo("TODO: Implement Energy Reduction fro transforms beanstalk")
+	
 end

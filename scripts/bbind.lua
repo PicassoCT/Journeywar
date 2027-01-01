@@ -42,185 +42,39 @@ local cut5e2 = piece "cut5e2"
 local SIG_FIRE = 1
 local SIG_CRANE = 2
 local SIG_SOUND = 4
-local SIG_POS = 8
+local SIG_MACHINE = 8
 local SIG_ANIM = 16
 local SIG_HAUL = 32
-INDUSTRY_RANGE = 420
+local INDUSTRY_RANGE = 420
 sparkEmitters = {}
 for i = 1, 4, 1 do
     sparkEmitters[i] = {}
     piecename = "sparkemit" .. i
     sparkEmitters[i] = piece(piecename)
 end
---Pipes everywhere
-
-TurnMatrice = {
-    [1] = { x = 1, y = 0, z = 0 },
-    [2] = { x = 0, y = -1, z = 0 },
-    [3] = { x = 0, y = 0, z = 1 },
-    [4] = { x = -1, y = 0, z = 0 },
-    [5] = { x = 0, y = 0, z = -1 },
-    [6] = { x = 0, y = -1, z = 0 }
-}
-TotalOfPipes = 107
-NumberOfPipes = 42
-CurrentPipe = 2
-Pipes = {}
-for i = 1, TotalOfPipes, 1 do
-    name = "Pipe0" .. i
-    Pipes[i] = piece(name)
-end
-
-NumberOfBlocks = 20
-StillFreeMatrice = {}
-function freeMatrice()
-
-    for x = 1, 20, 1 do
-        StillFreeMatrice[x] = {}
-        for z = 1, 20, 1 do
-            StillFreeMatrice[x][z] = {}
-            for y = 1, 40, 1 do
-                StillFreeMatrice[x][z][y] = {}
-                StillFreeMatrice[x][z][y] = true
-            end
+-- Leave the two pipe joints at the original fixed angles.
+local function arrangePipes()
+    local pipes={}
+    for index=1,105 do
+        local p=piece("Pipe0"..index)
+        pipes[index]=p
+        if index==85 then
+            Turn(p,y_axis,math.pi/2)
+        elseif index~=41 then
+            Turn(p,x_axis,math.random(-3,3)*math.pi/2)
+            Turn(p,y_axis,math.random(-3,3)*math.pi/2)
+            Turn(p,z_axis,math.random(-3,3)*math.pi/2)
         end
     end
-    StillFreeMatrice[1][1][1] = false
-end
-
-CoordX = 1
-CoordY = 1
-CoordZ = 1
-boolNoWayOut = false
-TurnTotal = { x = 0, y = 0, z = 0 }
-
-
-function simpleTransform()
-    totalX, totalZ, totalY = 0, 0, 0
-    for i = 1, 40, 1 do
-        dx, dy, dz = math.ceil(math.random(-3, 3)), math.ceil(math.random(-3, 3)), math.ceil(math.random(-3, 3))
-        dx, dy, dz = 90 * dx, 90 * dy, 90 * dz
-        totalX = totalX + dx
-        totalY = totalY + dy
-        totalZ = totalZ + dz
-        Turn(Pipes[i], x_axis, math.rad(dx), 0)
-        Turn(Pipes[i], y_axis, math.rad(dy), 0)
-        Turn(Pipes[i], z_axis, math.rad(dz), 0)
-    end
-
-    totalX, totalZ, totalY = 0, 0, 0
-    for i = 42, 84, 1 do
-        dx, dy, dz = math.ceil(math.random(-3, 3)), math.ceil(math.random(-3, 3)), math.ceil(math.random(-3, 3))
-        dx, dy, dz = 90 * dx, 90 * dy, 90 * dz
-        totalX = totalX + dx
-        totalY = totalY + dy
-        totalZ = totalZ + dz
-        Turn(Pipes[i], x_axis, math.rad(dx), 0)
-        Turn(Pipes[i], y_axis, math.rad(dy), 0)
-        Turn(Pipes[i], z_axis, math.rad(dz), 0)
-    end
-
-    Turn(Pipes[85], y_axis, math.rad(90), 0)
-    totalX, totalZ, totalY = 0, 0, 0
-    for i = 86, 105, 1 do
-        dx, dy, dz = math.ceil(math.random(-3, 3)), math.ceil(math.random(-3, 3)), math.ceil(math.random(-3, 3))
-        dx, dy, dz = 90 * dx, 90 * dy, 90 * dz
-        totalX = totalX + dx
-        totalY = totalY + dy
-        totalZ = totalZ + dz
-        Turn(Pipes[i], x_axis, math.rad(dx), 0)
-        Turn(Pipes[i], y_axis, math.rad(dy), 0)
-        Turn(Pipes[i], z_axis, math.rad(dz), 0)
-    end
-	resetT(TablesOfPiecesGroups["tank"])
-	hideT(TablesOfPiecesGroups["tank"])
-
-		for i=1,#TablesOfPiecesGroups["tank"] do
-			 movePieceToPieceNoReset(unitID, TablesOfPiecesGroups["tank"][i],Pipes[math.random(25,105)], 0)
-				
-			turnPieceRandDirStep(TablesOfPiecesGroups["tank"][i],0,90)
-			if maRa()==true then
-			Show(TablesOfPiecesGroups["tank"][i])
-			else
-			Hide(TablesOfPiecesGroups["tank"][i])
-			end
-		end
-end
-
-
-CoordX = 1
-CoordY = 1
-CoordZ = 1
-boolNoWayOut = false
-TurnTotal = { x = 0, y = 0, z = 0 }
-
-
-function exploreMatrice(start, Max)
-    freeMatrice()
-    for i = start, Max - 10, 1 do
-
-        x, y, z = exploreNode()
-        if x ~= nil then
-            break
-        else
-            --Turn CurrentPipe
-            dx = 90 * x
-            dy = 90 * y
-            dz = 90 * z
-            Turn(Pipes[i], x_axis, math.rad(dx), 0)
-            Turn(Pipes[i], y_axis, math.rad(dy), 0)
-            Turn(Pipes[i], z_axis, math.rad(dz), 0)
-            --update Turntotal
-
-            TurnTotal.x = TurnTotal.x + dx
-            TurnTotal.y = TurnTotal.y + dy
-            TurnTotal.z = TurnTotal.z + dz
-
-            --inc Pipe
-
-            --update Block
-            CoordX = CoordX + x
-            CoordZ = CoordZ + z
-            CoordY = CoordY + y
-        end
-    end
-
-    CurrentPipe = Max - 9
-    tx = -1 * TurnTotal.x - 90
-    ty = -1 * TurnTotal.y
-    tz = -1 * TurnTotal.z
-
-    Turn(Pipes[CurrentPipe], x_axis, math.rad(tx), 0)
-    Turn(Pipes[CurrentPipe], y_axis, math.rad(ty), 0)
-    Turn(Pipes[CurrentPipe], z_axis, math.rad(tz), 0)
-end
-
-function exploreNode()
-    TableOfOptions = {}
-
-    for i = 1, #TurnMatrice, 1 do
-        tx = CoordX + TurnMatrice[i].x
-        tz = CoordZ + TurnMatrice[i].z
-        ty = CoordY + TurnMatrice[i].y
-        if StillFreeMatrice[tx] and StillFreeMatrice[tx][tz] and StillFreeMatrice[tx][tz][ty] and StillFreeMatrice[tx][tz][ty] == true then
-            table.insert(TableOfOptions, i)
-        end
-    end
-    t = table.getn(TableOfOptions)
-
-    if not t or t == 0 then
-        return nil
-    else
-        i = math.floor(math.random(1, t))
-        tx = CoordX + TurnMatrice[i].x
-        tz = CoordZ + TurnMatrice[i].z
-        ty = CoordY + TurnMatrice[i].y
-        StillFreeMatrice[tx][tz][ty] = false
-
-        return TurnMatrice[i].x, TurnMatrice[i].y, TurnMatrice[i].z
+    local tanks=getPieceTableByNameGroups(false,true).tank or {}
+    resetT(tanks)
+    hideT(tanks)
+    for _,tank in ipairs(tanks) do
+        movePieceToPieceNoReset(unitID,tank,pipes[math.random(25,105)],0)
+        turnPieceRandDirStep(tank,0,90)
+        if maRa() then Show(tank) end
     end
 end
-
 
 function moveDrumEmit()
     while (true) do
@@ -238,10 +92,34 @@ for i = 1, 3, 1 do
     fireemitters[i] = piece(piecename)
 end
 
-local i = 1
+local SIG_FACTORY = 64
+local building,grinding,animating=false,false,false
+local Rig = VFS.Include("scripts/tow_rig.lua")
+local cargoLifter = piece("cargoLifter")
+local salvage = getRecycleableUnitTypeTable()
+local rewards = getRewardTable()
+local pending,processing
+GG.jwSalvageClaims = GG.jwSalvageClaims or {}
+local claims = GG.jwSalvageClaims
 
+local function owns(job)
+    return claims[job.id]==job and doesUnitExistAlive(job.id)
+        and Spring.GetUnitDefID(job.id)==job.def
+end
+
+local function held(job)
+    return owns(job) and Spring.GetUnitTransporter(job.id)==unitID
+end
+
+local function release(job)
+    if not job or claims[job.id]~=job then return end
+    if held(job) then Spring.UnitDetach(job.id) end
+    claims[job.id]=nil
+end
 
 function script.Killed(recentDamage, _)
+    release(pending)
+    release(processing)
     Explode(rotator, SFX.SHATTER)
     Explode(crane, SFX.FIRE)
     createCorpseCBuilding(unitID, recentDamage)
@@ -332,57 +210,16 @@ function citizencrane()
     end
 end
 
-recycleAble = getRecycleableUnitTypeTable()
-infantryTypeTable = getInfantryTypeTable()
-function isUnitRecycleable(handedOverId)
-    if not handedOverId then return false end
-    if Spring.ValidUnitID(handedOverId) == false then return false end
-	if Spring.GetUnitIsDead(handedOverId)==true then return false end
-    if handedOverId == unitID then return false end
-
-    local passengerDefID = Spring.GetUnitDefID(handedOverId)
-    if passengerDefID == nil then return false end
-   -- if infantryTypeTable[passengerDefID] then return true end
-    if recycleAble[passengerDefID] then     return true  end
-    return false
+local function reserve(id)
+    if id==unitID or not doesUnitExistAlive(id) or isTransported(id) then return end
+    local def = Spring.GetUnitDefID(id)
+    if not salvage[def] then return end
+    local old = claims[id]
+    if old and doesUnitExistAlive(old.factory) and Spring.GetUnitDefID(old.factory)==old.factoryDef then return end
+    local job = {id=id,def=def,factory=unitID,factoryDef=Spring.GetUnitDefID(unitID)}
+    claims[id]=job
+    return job
 end
-
-Infantry = getInfantryTypeTable()
-
-
-eatItAlive = {
-    [UnitDefNames["gjbigbiowaste"].id] = true,
-    [UnitDefNames["gjmedbiogwaste"].id] = true,
-    [UnitDefNames["gcivillian"].id] = true,
-    [UnitDefNames["gseastar"].id] = true,
-    [UnitDefNames["ghohymen"].id] = true
-}
-
-function isBio(ids)
-    passengerDefID = Spring.GetUnitDefID(ids)
-    if Infantry[passengerDefID] or eatItAlive[passengerDefID] or Rewards[passengerDefID] then
-        return true
-    end
-
-    return false
-end
-
-function getScrap()
-    x, y, z = Spring.GetUnitPosition(unitID)
-    while true do
-        Sleep(512)
-        fTable = Spring.GetFeaturesInCylinder(x, z, 255)
-        if fTable and #fTable > 0 then
-            for i = 1, #fTable do
-                RemainingMetal, maxMetal, RemainingEnergy, maxEnergy, reclaimLeft = Spring.GetFeatureResources(fTable[i])
-                Spring.AddTeamResource(teamID, "metal", maxMetal * 0.005)
-                Spring.AddTeamResource(teamID, "energy", maxEnergy * 0.005)
-                Spring.SetFeatureReclaim(fTable[i], reclaimLeft - 0.05)
-            end
-        end
-    end
-end
-
 
 function haulers()
     SetSignalMask(SIG_HAUL)
@@ -400,7 +237,6 @@ end
 
 function sound()
     SetSignalMask(SIG_SOUND)
-    StartThread(factorysound)
     Spring.PlaySoundFile("sounds/cbbind/bbindbuzzsawbeg.wav", 0.3)
     Sleep(3000)
     while (true) do
@@ -413,8 +249,8 @@ function sound()
 end
 
 function maschineLoop()
+    SetSignalMask(SIG_MACHINE)
     StartThread(sound)
-    StartThread(citizencrane)
     Spin(drum, x_axis, math.rad(-42), 0.02)
     Spin(cut1, x_axis, math.rad(242), 0.02)
     Spin(cut2, x_axis, math.rad(243), 0.02)
@@ -427,7 +263,7 @@ function maschineLoop()
     Turn(Holder1, y_axis, math.rad(-90), 1.7)
     Turn(Holder2, y_axis, math.rad(90), 0.7)
     while (true) do
-        Speed = math.ceil(math.random(2.8, 4.9))
+        Speed = math.random(3, 5)
         x_dice = math.random(-5, 5)
         WaitForMove(Holder2, z_axis)
         WaitForMove(Holder1, z_axis)
@@ -437,7 +273,7 @@ function maschineLoop()
         WaitForMove(Holder1, z_axis)
         Turn(Holder1, x_axis, math.rad(x_dice), 0.2)
         Hold1Move2 = math.random(-36, 27)
-        Speed = math.ceil(math.random(2.8, 4.9))
+        Speed = math.random(3, 5)
 
         Turn(Holder2, x_axis, math.rad(x_dice), 0.2)
         x_dice = math.random(-5, 5)
@@ -451,7 +287,7 @@ function maschineLoop()
 end
 
 function factorysound()
-    SetSignalMask(SIG_SOUND)
+    SetSignalMask(SIG_FACTORY)
     while (true) do
         Spring.PlaySoundFile("sounds/cbbind/factory17_5sec.wav")
         Sleep(17500)
@@ -459,7 +295,7 @@ function factorysound()
 end
 
 function maschineShutDown()
-    Signal(SIG_CRANE)
+    Signal(SIG_MACHINE)
 
     Spring.PlaySoundFile("sounds/cbbind/bbindbuzzsawend.wav")
     StopSpin(drum, x_axis, 0.02)
@@ -478,8 +314,6 @@ function maschineShutDown()
     Move(Holder2, y_axis, 0, 0.5)
     Move(Holder2, x_axis, 0, 0.5)
     Move(Holder2, z_axis, 0, 0.5)
-    Hide(rotator)
-    StopSpin(rotator, y_axis, 5)
     Sleep(3000)
 end
 
@@ -502,12 +336,12 @@ end
 
 function bladeCatcher(boolIsBio)
     local distanceToBlades = 150
-    x, y, z = Spring.GetUnitPiecePosDir(unitID, attachpoint)
-    x1, y1, z1 = Spring.GetUnitPiecePosDir(unitID, Holder1)
-    x2, y2, z2 = Spring.GetUnitPiecePosDir(unitID, Holder2)
-    dist1 = math.sqrt((x - x1) ^ 2 + (z - z1) ^ 2)
-    dist2 = math.sqrt((x - x1) ^ 2 + (z - z1) ^ 2)
-    --Spring.Echo("Bladecather,here",dist1.." and the other one ",dist2 )
+    local x, _, z = Spring.GetUnitPiecePosDir(unitID, attachpoint)
+    local x1, _, z1 = Spring.GetUnitPiecePosDir(unitID, Holder1)
+    local x2, _, z2 = Spring.GetUnitPiecePosDir(unitID, Holder2)
+    local dist1 = math.sqrt((x-x1)^2+(z-z1)^2)
+    local dist2 = math.sqrt((x-x2)^2+(z-z2)^2)
+
     if dist1 <= distanceToBlades then
         emitStuff(cut4e1, 1000, boolIsBio)
     end
@@ -516,46 +350,26 @@ function bladeCatcher(boolIsBio)
     end
 end
 
-function unitPositioner(id)
-    SetSignalMask(SIG_POS)
-
-    while (Spring.ValidUnitID(id) == true) do
-        Spring.UnitAttach(unitID, id, attachpoint)
-        Sleep(5)
+-- Only a load still attached to this belt earns the original half payout.
+local function consume(job)
+    if not held(job) then return end
+    local team = Spring.GetUnitTeam(unitID)
+    local reward = rewards[job.def]
+    Spring.UnitDetach(job.id)
+    Spring.DestroyUnit(job.id,false,true)
+    if reward then
+        Spring.AddTeamResource(team,"metal",math.ceil((reward.mreward or 0)/2))
+        Spring.AddTeamResource(team,"energy",math.ceil((reward.ereward or 0)/2))
     end
 end
 
-local MstoredReward = 0
-local EstoredReward = 0
-Rewards = getRewardTable()
-
-function rewarder(id, boolIsBio)
-    ereward = 0
-    mreward = 0
-    local deafID = Spring.GetUnitDefID(id)
-    if deafID ~= nil and Rewards[deafID] then
-        ereward = Rewards[deafID].ereward
-        mreward = Rewards[deafID].mreward
-
-
-        MstoredReward = MstoredReward + math.floor(mreward / 2)
-        EstoredReward = EstoredReward + math.floor(ereward / 2)
-        teamID = Spring.GetUnitTeam(unitID)
-        Spring.AddTeamResource(teamID, "metal", math.ceil(mreward / 2))
-        Spring.AddTeamResource(teamID, "energy", math.ceil(ereward / 2))
-    end
-end
-
-
-local allUnitsEverConcerned = {}
-local arrived = {}
-function dissSolveUnit(boolIsBio, id)
+local function grind(boolIsBio, job)
     Spring.PlaySoundFile("sounds/cbbind/grind.wav")
 
     Move(attachpoint, y_axis, -72, 4.72)
 
 
-    while (true == Spring.UnitScript.IsInMove(attachpoint, y_axis)) do
+    while held(job) and Spring.UnitScript.IsInMove(attachpoint,y_axis) do
 
         if boolIsBio == true then
             EmitSfx(attaemit, 1029)
@@ -583,11 +397,9 @@ function dissSolveUnit(boolIsBio, id)
             EmitSfx(attaemit, 1031)
             EmitSfx(attaemit, 1030)
         end
-        WaitForMove(attachpoint, y_axis)
-        Sleep(50)
+        Sleep(250)
     end
-
-
+    if not held(job) then return end
     for i = 1, 15, 1 do
         if boolIsBio == true then
             EmitSfx(attaemit, 1029)
@@ -597,36 +409,33 @@ function dissSolveUnit(boolIsBio, id)
         Sleep(50)
     end
 
-    Signal(SIG_POS)
-    rewarder(id, boolIsBio)
-    StopSpin(hax1, z_axis, 0.1)
-    StopSpin(hax4, z_axis, 0.1)
-    StopSpin(hax2, z_axis, 0.1)
-    StopSpin(hax3, z_axis, 0.1)
-    table.remove(arrived, id)
-    Spring.UnitDetach(id)
-    Spring.DestroyUnit(id, false, true)
+    consume(job)
 end
 
-function buildanimOverhead()
+local function buildanimOverhead()
     SetSignalMask(SIG_ANIM)
-    Show(rotator)
-    Spin(rotator, y_axis, math.rad(45), 5)
-
-    modulator = 1
-    while (i == 1) do
-        modulator = buildanim(modulator)
-    end
+    local phase=1
+    while true do phase=buildanim(phase) end
 end
 
-function cleanArrived()
-   arrived= process(arrived,
-					function(id)
-						if id and Spring.ValidUnitID(id) == true then
-							return id
-						end
-					end
-					)
+-- Construction and the grinder share a crane, sound loop and warning lights.
+-- Start each once and keep it alive until both jobs have stopped.
+local function updateFactory()
+    local on=building or grinding
+    if animating==on then return end
+    animating=on
+    if on then
+        Show(rotator)
+        Spin(rotator,y_axis,math.rad(45),5)
+        StartThread(factorysound)
+        StartThread(citizencrane)
+        StartThread(buildanimOverhead)
+    else
+        Signal(SIG_FACTORY+SIG_CRANE+SIG_ANIM)
+        StopSpin(rotator,y_axis,5)
+        Hide(rotator)
+        Hide(lightning)
+    end
 end
 
 function firstStageEmitParticles(boolIsBio)
@@ -683,222 +492,114 @@ function secondStageEmitParticles(boolIsBio)
     end
 end
 
-function validateNoOtherFactoriesInvolved(id)
-    teamID = Spring.GetUnitTeam(unitID)
-    if not GG.cBBindustryVictims then GG.cBBindustryVictims = {} end
-    if not GG.cBBindustryVictims[teamID] then GG.cBBindustryVictims[teamID] = {} end
-
-    boolFoundFactoryProcessing = false
-    for teams, TeamTables in pairs(GG.cBBindustryVictims) do
-        if GG.cBBindustryVictims[teams][id] then boolFoundFactoryProcessing = true end
+local function beltStage(job,z,bio,emit)
+    Move(attachpoint,z_axis,z,3.5)
+    local nextSound=Spring.GetGameFrame()+45
+    while Spring.UnitScript.IsInMove(attachpoint,z_axis) do
+        if not held(job) then return false end
+        local frame=Spring.GetGameFrame()
+        if emit and frame>=nextSound then
+            local sample = bio and (math.random(2)==1 and "bbindflesh" or "bbindflesh2") or "bbindmetal"
+            Spring.PlaySoundFile("sounds/cbbind/"..sample..".wav")
+            nextSound=frame+75
+        end
+        if emit then emit(bio) end
+        Sleep(66)
     end
-
-    if boolFoundFactoryProcessing == false then
-        GG.cBBindustryVictims[teamID][id] = true
-        return true
-    end
-
-    return false
+    return held(job)
 end
 
-function theProcess(id)
-    Signal(SIG_HAUL)
-    Signal(SIG_ANIM)
-    StartThread(buildanimOverhead)
-	boolIsBio = isBio(id)
-  
-    Spin(hax1, z_axis, math.rad(690), 0.01)
-    Spin(hax4, z_axis, math.rad(390), 0.05)
-    Spin(hax2, z_axis, math.rad(-690), 0.01)
-    Spin(hax3, z_axis, math.rad(-390), 0.05)
-    boolChecked = true
-    Move(attachpoint, x_axis, 0, 0)
-    Move(attachpoint, z_axis, 0, 0)
-    Move(attachpoint, y_axis, 0, 0)
-  
-    StartThread(unitPositioner, id)
+local function runBelt(job)
+    local name=UnitDefs[job.def].name
+    local bio=name~="gcvehiccorpse" and name~="gcvehiccorpsemini"
+    grinding=true
+    updateFactory()
     StartThread(haulers)
     StartThread(maschineLoop)
-    Move(attachpoint, z_axis, 27, 3.5)
-    WaitForMove(attachpoint, z_axis)
-    Move(attachpoint, z_axis, 66, 3.5)
-    dax = 1
-    while (true == Spring.UnitScript.IsInMove(attachpoint, z_axis)) do
-        if dax % 500 == 0 then boolChecked = Spring.ValidUnitID(id) end
-        if dax % 1100 == 0 and boolIsBio == true then
-            a = math.random(0, 1)
-            if a == 1 then
-                Spring.PlaySoundFile("sounds/cbbind/bbindflesh.wav")
-            end
-            if a == 0 then Spring.PlaySoundFile("sounds/cbbind/bbindflesh2.wav")
-            end
-        elseif dax % 2500 == 0 and boolIsBio == false then
-            Spring.PlaySoundFile("sounds/cbbind/bbindmetal.wav")
-        end
-
-        firstStageEmitParticles(boolIsBio)
-
-        dax = dax + 50
-        Sleep(50)
+    Spin(hax1,z_axis,math.rad(690),0.01)
+    Spin(hax4,z_axis,math.rad(390),0.05)
+    Spin(hax2,z_axis,math.rad(-690),0.01)
+    Spin(hax3,z_axis,math.rad(-390),0.05)
+    if beltStage(job,27,bio) and beltStage(job,66,bio,firstStageEmitParticles)
+        and beltStage(job,118,bio,bladeCatcher) and beltStage(job,172,bio,secondStageEmitParticles)
+        and beltStage(job,182,bio) then
+        grind(bio,job)
     end
-
-    Move(attachpoint, z_axis, 118, 3.5)
-    while (true == Spring.UnitScript.IsInMove(attachpoint, z_axis)) do
-        bladeCatcher(boolIsBio)
-        --catch the blades
-        Sleep(50)
-    end
-    Move(attachpoint, z_axis, 172, 3.5)
-
-    dax = 0
-    while (true == Spring.UnitScript.IsInMove(attachpoint, z_axis)) do
-        if dax % 500 == 0 then boolChecked = Spring.ValidUnitID(id) end
-        if dax % 1100 == 0 and boolIsBio == true then
-            a = math.random(0, 1)
-            if a == 1 then
-                Spring.PlaySoundFile("sounds/cbbind/bbindflesh.wav")
-            end
-            if a == 0 then Spring.PlaySoundFile("sounds/cbbind/bbindflesh2.wav")
-            end
-        elseif dax % 2500 == 0 and boolIsBio == false then
-            Spring.PlaySoundFile("sounds/cbbind/bbindmetal.wav")
-        end
-
-        secondStageEmitParticles(boolIsBio)
-
-
-        dax = dax + 50
-        Sleep(50)
-    end
-    Move(attachpoint, z_axis, 182, 3.5)
-    WaitForMove(attachpoint, z_axis)
-    dissSolveUnit(boolIsBio, id)
+    release(job)
+    for _,p in ipairs({hax1,hax2,hax3,hax4}) do StopSpin(p,z_axis,0.1) end
+    Signal(SIG_HAUL+SIG_SOUND)
+    grinding=false
+    updateFactory()
     maschineShutDown()
-    Signal(SIG_HAUL)
-    Signal(SIG_ANIM)
-    Signal(SIG_SOUND)
-    Hide(lightning)
+    processing=nil
 end
 
-function unitNotInArrivedGroup(id)
-    if not id then return true end
-    if arrived[id] then return false end
-    
-    return true
+local function moveCrane(x,y,z)
+    Move(cargoLifter,x_axis,x,100.5)
+    Move(cargoLifter,y_axis,y,100.5)
+    Move(cargoLifter,z_axis,z,100.5)
+    WaitForMove(cargoLifter,x_axis)
+    WaitForMove(cargoLifter,y_axis)
+    WaitForMove(cargoLifter,z_axis)
 end
 
-UPDATE_RATE = 3000
-processQueued={}
+local function collect(job)
+    local id=job.id
+    local ox,oy,oz=Spring.GetUnitPosition(unitID)
+    local x,y,z=Spring.GetUnitPosition(id)
+    local dx,dy,dz=Rig.localVector(Rig.frame(unitID,{}),x-ox,y-oy,z-oz)
+    local root=Spring.GetUnitPieceInfo(unitID,piece("bbind")).offset
+    local hook=Spring.GetUnitPieceInfo(unitID,cargoLifter).offset
+    local belt=Spring.GetUnitPieceInfo(unitID,attachpoint).offset
+    dx,dy,dz=dx-root[1]-hook[1],dy-root[2]-hook[2],dz-root[3]-hook[3]
+    local clear=math.max(120,dy+100)
+    moveCrane(dx,clear,dz)
+    moveCrane(dx,dy,dz)
+    -- UnitAttach can forcibly transfer cargo. Recheck after the approach
+    -- so the crane cannot steal from a sniper that just hooked this load.
+    if not owns(job) or isTransported(id) then return false end
+    local px,_,pz=Spring.GetUnitPosition(id)
+    if (px-x)^2+(pz-z)^2>12^2 or (px-ox)^2+(pz-oz)^2>INDUSTRY_RANGE^2 then return false end
+    Spring.UnitAttach(unitID,id,cargoLifter)
+    if not held(job) then return false end
+    moveCrane(dx,clear,dz)
+    local bx,bz=belt[1]-hook[1],belt[3]-hook[3]
+    moveCrane(bx,clear,bz)
+    while processing and held(job) do Sleep(250) end
+    if not held(job) then return false end
+    Move(attachpoint,z_axis,0)
+    Move(attachpoint,y_axis,0)
+    moveCrane(bx,belt[2]-hook[2],bz)
+    if not held(job) then return false end
+    Spring.UnitAttach(unitID,id,attachpoint)
+    return held(job)
+end
+
+-- One crane can stage the following delivery while the belt is occupied.
+-- Only two claims per factory, with no permanent blacklist of seen IDs.
 function recycleProcess()
-x,y,z= Spring.GetUnitBasePosition(unitID)
-	while (true) do
-	T = getAllInCircle(x,z, INDUSTRY_RANGE, unitID)
-	teamID= Spring.GetUnitTeam(unitID)
-	T = process(T,
-				function(id)
-					if  (Spring.GetUnitTeam(id)==teamID) and  isUnitRecycleable(id) == true or isUnitRecycleable(id) == true then
-						return id 
-					end
-				end,
-				function(id) 	
-				--remove allready processQueued
-					if not processQueued[id] then 
-						processQueued[id] = id
-						return id
-					end 
-				end,
-				function(id)
-				if validateNoOtherFactoriesInvolved(id)== true then
-					return id
-				end
-				--remove units handled by other factories
-				end,
-				function(id)
-				--remove still attached Units
-					if not Spring.GetUnitTransporter(id) then 
-						return id
-					end
-				end,
-				function(id)
-				--add to ProcessQueue
-					if id then
-						StartThread(recycleCircle, id)
-					end
-				end
-				)
-
-	Sleep(UPDATE_RATE)
-	end
+    Hide(ralleypoint)
+    while true do
+        if not Spring.GetUnitIsBeingBuilt(unitID) and not Spring.GetUnitIsStunned(unitID) then
+            local x,_,z=Spring.GetUnitPosition(unitID)
+            for _,id in ipairs(Spring.GetUnitsInCylinder(x,z,INDUSTRY_RANGE)) do
+                pending=reserve(id)
+                if pending then
+                    if collect(pending) then
+                        processing=pending
+                        StartThread(runBelt,processing)
+                    else
+                        release(pending)
+                    end
+                    pending=nil
+                    moveCrane(50,100,-60)
+                    break
+                end
+            end
+        end
+        Sleep(3000)
+    end
 end
-
-
-
-boolNext=false
-
-function recycleCircle(id)
-
---move In
-moveCadaversToRalleyPoint(id)
-
---GetIndustrial Semaphore
-
-repeat
-Sleep(50)
-until boolNext== false 
-if Spring.GetUnitIsDead(id)==true then return end
-boolNext=true
-
---determinate Type
-theProcess(id)
-
---call function by type
-boolNext= false
-end
-
-cargoLifter = piece"cargoLifter"
-boolDroneBusy=false
-function moveCadaversToRalleyPoint(id)
-
-repeat
-	Sleep(100)
-until boolDroneBusy==false
-boolDroneBusy=true
-
---TODO cargolifter
-Hide(ralleypoint)
-
-
-	Spring.MoveCtrl.Disable(id)	
-
-		x, y, z = Spring.GetUnitPosition(id)
-		ox, oy, oz = Spring.GetUnitPosition(unitID)
-
-		mP(cargoLifter, 50, 200, -60, 100.5)
-		WaitForMoves(cargoLifter)
-		MovePieceToPos(cargoLifter, x-ox, y-oy+150, z-oz, 100.5)
-		WaitForMoves(cargoLifter)
-		MovePieceToPos(cargoLifter, x-ox, y-oy-55, z-oz, 100.5)		
-		WaitForMoves(cargoLifter)
-		Spring.UnitAttach(unitID,id, cargoLifter)
-		
-		px,py,pz=Spring.GetUnitPiecePosition(unitID, ralleypoint )
-		MovePieceToPos(cargoLifter, -1*px, y-py+100, pz, 75.5)		
-		WaitForMoves(cargoLifter)
-		Spring.UnitDetach(id)
-		mP(cargoLifter, 50, 200, -60, 100.5)
-		WaitForMoves(cargoLifter)	
-		
-		mP(cargoLifter, 50, 100, -60, 100.5)
-		WaitForMoves(cargoLifter)
-
-		WaitForMoves(cargoLifter)	
-		Sleep(500)
-	
-	boolDroneBusy= false
-
-	Spring.MoveCtrl.Enable(id)
-end
-
 
 function constFlame(upperLimit)
     for ro = 1, upperLimit, 1 do
@@ -1012,53 +713,31 @@ function buildanim(modulator)
     return modulator
 end
 
-function script.StartBuilding(heading, pitch)
-    StartThread(factorysound)
-    StartThread(constfire)
-    StartThread(citizencrane)
-    Show(rotator)
-    i = 1
-    SetUnitValue(COB.INBUILDSTANCE, 1)
-    Spin(rotator, y_axis, math.rad(45), 5)
-
-    modulator = 1
-    while (i == 1) do
-        modulator = buildanim(modulator)
-    end
+function script.StartBuilding()
+    if not building then StartThread(constfire) end
+    building=true
+    SetUnitValue(COB.INBUILDSTANCE,1)
+    updateFactory()
 end
-
-
 
 function script.StopBuilding()
-    i = 0
+    building=false
     Signal(SIG_FIRE)
-    Signal(SIG_SOUND)
-    Signal(SIG_CRANE)
-    SetUnitValue(COB.INBUILDSTANCE, 0)
-    StopSpin(rotator, y_axis, 5)
-    Hide(rotator)
-    Hide(lightning)
+    SetUnitValue(COB.INBUILDSTANCE,0)
+    updateFactory()
 end
 
- TablesOfPiecesGroups = getPieceTableByNameGroups(false, true)
- 
 function script.Create()
-    simpleTransform()
+    arrangePipes()
     StartThread(moveDrumEmit)
-    --<buildanimationscript>
-    _, _, _, x, y, z = Spring.GetUnitPosition(unitID, true)
-    teamID = Spring.GetUnitTeam(unitID)
-
+    local _,_,_,x,y,z=Spring.GetUnitPosition(unitID,true)
+    local teamID=Spring.GetUnitTeam(unitID)
     if GG.UnitsToSpawn then
-        GG.UnitsToSpawn:PushCreateUnit("cbuildanimation", x, y, z, 0, teamID)
+        GG.UnitsToSpawn:PushCreateUnit("cbuildanimation",x,y,z,0,teamID)
     end
-    --</buildanimationscript>
-	StartThread(recycleProcess)    
-	--StartThread(getScrap)
-    Spring.UnitScript.Hide(flare)
-    Spring.UnitScript.Hide(lightning)
-    StartThread(idle)
+    Hide(flare)
+    Hide(lightning)
     Hide(rotator)
+    StartThread(recycleProcess)
+    StartThread(idle)
 end
-
---------BUILDING---------

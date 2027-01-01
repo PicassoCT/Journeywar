@@ -32,78 +32,39 @@ SalvoSize= 8
 
 
 
---eggspawn --tigLil and SkinFantry
-boolIcanFly = false
-airUnitTypes= getAirUnitTypeTable(UnitDefNames)
-function wizzardOfOS()
-	delayTillComplete(unitID)
-	
-    while true do
-        if boolIcanFly == true then
-            --turn this whole thing into a groundtorpedo
-
-            local x, y, z = Spring.GetUnitPosition(unitID)
-            local teamID = Spring.GetUnitTeam(unitID)
-            Spring.CreateUnit("jfiredancedecal", x, y, z, math.ceil(math.random(0, 3)), teamID)
-			
-			T= getAllInSphere(x,y,z,1000)
-			process(T,
-					function(id)
-						if airUnitTypes[Spring.GetUnitDefID(id)] then
-						local FireWeaponDef = {
-								pos = { x, y + 20, z },
-								tracking = id,
-								speed = { 0, 1, 0 },
-								owner = unitID,
-								team = teamid,
-								spread = { math.random(-5, 5), math.random(-5, 5), math.random(-5, 5) },
-								ttl = 420,
-								error = { 0, 0, 0 },
-								maxRange = 1000,
-								gravity = Game.gravity,
-								startAlpha = 1,
-								endAlpha = 1,
-								model = "jfireProj.s3o",
-								cegTag = "firedancerprojsfx"
-							}
-							jfiredancerprojDefID= WeaponDefNames["jfiredancerproj"].id
-							projectileID = Spring.SpawnProjectile(ChainLightningDefID, FireWeaponDef)
-						end
-					end
-					)
-				Spring.DestroyUnit(unitID,true,false)
-				
-			end
-        Sleep(100)
+-- Sacrifice fires one directed rocket at each hostile aircraft in range.
+local requested=false
+local function sacrifice()
+    delayTillComplete(unitID)
+    while not requested do Sleep(100) end
+    local x,y,z=Spring.GetUnitPosition(unitID)
+    local team=Spring.GetUnitTeam(unitID)
+    local weapon=WeaponDefNames.jfiredancerproj.id
+    Spring.CreateUnit("jfiredancedecal",x,y,z,math.random(0,3),team)
+    for _,id in ipairs(Spring.GetUnitsInSphere(x,y,z,1000)) do
+        local def=UnitDefs[Spring.GetUnitDefID(id)]
+        if def and def.canFly and not Spring.AreTeamsAllied(team,Spring.GetUnitTeam(id)) then
+            local shot=Spring.SpawnProjectile(weapon,{
+                pos={x,y+20,z},speed={0,5,0},owner=unitID,team=team,ttl=420,
+            })
+            if shot then Spring.SetProjectileTarget(shot,id,string.byte("u")) end
+        end
     end
+    Spring.DestroyUnit(unitID,true,false)
 end
 
-myDefID=Spring.GetUnitDefID(unitID)
-function playSound()
-    if not GG.FireDance then
-        GG.FireDance = {}
-        GG.FireDance[1] = math.floor(math.random(1, 6))
-    end
-	
-    String = "sounds/jfiredancer/jfiredance"
-    String2 = ".ogg"
-	 GG.FireDance[1]= (GG.FireDance[1]%6)+1
-
-	Res = String .. (GG.FireDance[1]) .. String2	
-	PlaySoundByUnitDefID(myDefID, bgdefID, Res, 1, GG.FireDance[2] , 1, 0)
+local function playSound()
+    GG.FireDanceIndex=(GG.FireDanceIndex or math.random(1,6))%6+1
+    local file="sounds/jfiredancer/firedance"..GG.FireDanceIndex..".ogg"
+    PlaySoundByUnitDefID(Spring.GetUnitDefID(unitID),file,1,3000,1)
 end
-
 
 function script.Activate()
-    boolIcanFly = true
-    --	StartThread(alarmCheck)
+    requested=true
     return 1
 end
-
 function script.Deactivate()
-
-    --StartThread(alarmCheck)
-
+    requested=false
     return 0
 end
 
@@ -112,7 +73,7 @@ function script.Create()
 	TableOfPieceGroups = getPieceTableByNameGroups(false, true)
 
 	Hide(staff)
-    StartThread(wizzardOfOS)
+    StartThread(sacrifice)
 
     StartThread(downHillGlideDetector)
     StartThread(reloadCycle)
@@ -295,7 +256,7 @@ local function idle()
         Turn(LLegL, x_axis, math.rad(0), 32)
         Sleep(sleeper)
 
-		idleFunctions[math.random(0,#idleFunctions)]()
+		idleFunctions[math.random(1,#idleFunctions)]()
 		Sleep(5000)
 		playSound()
     end

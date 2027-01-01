@@ -801,55 +801,32 @@ function getUnitSide(unitID)
 end
 
 
+-- This include lives in each tree's script environment. No shared ID map
+-- survives a death, and an activation during the growth animation is kept.
+local denialRequested,denied=false,false
 function setDenial(key)
-	if not GG.jw_denyCommunication then GG.jw_denyCommunication = {} end
-	if not GG.jw_denyCommunication[key] then GG.jw_denyCommunication[key] = true end
+    if key==unitID and not denied then denialRequested=true end
 end
 
--->denies a tree - withdraw percentage of health of the invested resources
-function deactivateAndReturnCosts(key, UnitDef, ratio, delay)
-	local lratio = ratior or 1
-	ldelay = delay or 2000
-	
-	Sleep(ldelay)
-	if not GG.jw_denyCommunication then GG.jw_denyCommunication = {} end
-	GG.jw_denyCommunication[key] = false
-	local boolThreadEnded = false
-	
-	while boolThreadEnded == false do
-		
-		if GG.jw_denyCommunication[key] == true then
-			
-			-- metalMake, metalUse, energyMake, energyUse=Spring.GetUnitResources(unitID)
-			
-			defID = Spring.GetUnitDefID(unitID)
-			if not defID then return end
-			health, maxhealth = Spring.GetUnitHealth(unitID)
-			if not health then return end
-			ecosts = UnitDef[defID].energyMake * (health / maxhealth)
-			mcosts = UnitDef[defID].metalMake * (health / maxhealth)
-			
-			teamID = Spring.GetUnitTeam(key)
-			if not teamID then return end
-			
-			Spring.AddTeamResource(teamID, "m", math.abs(mcosts * lratio))
-			Spring.AddTeamResource(teamID, "e", math.abs(ecosts * lratio))
-			x, y, z = Spring.GetUnitPosition(unitID)
-			
-			Spring.SetUnitResourcing(key, "ume", 0)
-			Spring.SetUnitResourcing(key, "umm", 0)
-			Spring.SetUnitResourcing(key, "uue", 1)
-			
-			x, y, z = Spring.GetUnitPosition(key)
-			Spring.SpawnCEG("jtreedenial", x, y + 150, z, 0, 1, 0, 50, 0)
-			Spring.PlaySoundFile("sounds/jtree/denial.ogg", 1.0)
-			boolThreadEnded = true
-		end
-		Sleep(250)
-	end
+function deactivateAndReturnCosts(key,defs,ratio,delay)
+    Sleep(delay or 2000)
+    while not denialRequested do Sleep(250) end
+    if denied then return end
+    local hp,maxhp,_,_,progress=Spring.GetUnitHealth(key)
+    local team=Spring.GetUnitTeam(key)
+    if not team or not hp or progress~=1 then return end
+    denied=true
+    local def=defs[Spring.GetUnitDefID(key)]
+    local fraction=math.min(1,math.max(0,ratio or 1))*math.min(1,hp/maxhp)
+    local x,y,z=Spring.GetUnitPosition(key)
+    Spring.AddTeamResource(team,"m",def.metalCost*fraction)
+    Spring.AddTeamResource(team,"e",def.energyCost*fraction)
+    Spring.SpawnCEG("jtreedenial",x,y+150,z,0,1,0,50,0)
+    Spring.PlaySoundFile("sounds/jtree/denial.ogg",1.0)
+    -- Reclaim the drained tree so it cannot make resources or pay twice.
+    Spring.DestroyUnit(key,false,true)
 end
 
---
 -->StartThread(dustCloudPostExplosion,unitID,1,600,50,0,1,0)
 --Draws a long lasting DustCloud
 function dustCloudPostExplosion(unitID, Density, totalTime, SpawnDelay, dirx, diry, dirz)

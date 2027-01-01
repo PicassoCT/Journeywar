@@ -46,7 +46,6 @@ if (gadgetHandler:IsSyncedCode()) then
 	gVolcanoWeaponID = WeaponDefNames["lavabomb"].id
 	cFlareGun = WeaponDefNames["flaregun"].id
 	cmtwgrenade = WeaponDefNames["cmtwgrenade"].id
-	lazarusDeviceDefID = WeaponDefNames["lazarusrocket"].id
 	slicergunDefID = WeaponDefNames["slicergun"].id
 	cCssFlameT = WeaponDefNames["cflamethrower"].id
 	cUniverseGun = WeaponDefNames["cuniversegun"].id
@@ -116,7 +115,6 @@ if (gadgetHandler:IsSyncedCode()) then
 	Script.SetWatchWeapon(catapultDefID, true)
 	Script.SetWatchWeapon(cHarvestRocketDefID, true)
 	Script.SetWatchWeapon(CEaterRocketDefID, true)
-	Script.SetWatchWeapon(lazarusDeviceDefID, true)
 	Script.SetWatchWeapon(ChainLightningDefID, true)
 	Script.SetWatchWeapon(celetrochainWeaponDefID, true)
 	Script.SetWatchWeapon(crazorgrenadeDefID, true)
@@ -336,12 +334,6 @@ if (gadgetHandler:IsSyncedCode()) then
 		[cArtDarkMaterWDefID] = function(weaponDefID, px, py, pz, AttackerID)
 			if not GG.AddFire then GG.AddFire = {} end
 		end,
-		[lazarusDeviceDefID] = function(weaponDefID, px, py, pz, AttackerID)
-			teamid = Spring.GetUnitTeam(AttackerID)
-			oldComender = GG.ComEnders[teamID]
-			GG.ComEnders[teamID] = Spring.CreateUnit(UnitDefNames["ccomender"].id, px, py, pz, 1, teamid)
-			GG.LazarusDeviceActive[GG.ComEnders[teamID]] = GG.LazarusDeviceActive[oldComender] - 1
-		end,
 		[celetrochainWeaponDefID] = function(weaponDefID, px, py, pz, AttackerID)
 			teamid = Spring.GetUnitTeam(AttackerID)
 			T = Spring.GetUnitsInCylinder(px, pz, 350)
@@ -410,33 +402,21 @@ if (gadgetHandler:IsSyncedCode()) then
 			id = Spring.CreateUnit("ggluemine", px, py, pz, 1, attackerTeam)
 			Spring.SetUnitBlocking(id, false)
 		end,
-		[crazorgrenadeDefID] = function(weaponDefID, px, py, pz, AttackerID)
-			
-			if not RazorGrenadeTable[AttackerID] then RazorGrenadeTable[AttackerID] = {} end
-			
-			RazorGrenadeTable[AttackerID] = validateUnitTable(RazorGrenadeTable[AttackerID])
-			
-			
-			teamID = Spring.GetUnitTeam(AttackerID)
-			ad = math.huge
-			if #RazorGrenadeTable[AttackerID] > 5 then
-				it = math.floor(math.random(1, 5))
-				Spring.DestroyUnit(RazorGrenadeTable[AttackerID][it], true, true)
-				RazorGrenadeTable[AttackerID][it] = Spring.CreateUnit("crazordrone", px, py, pz, 1, teamID)
-				ad = RazorGrenadeTable[AttackerID][it]
-			else
-				RazorGrenadeTable[AttackerID][#RazorGrenadeTable[AttackerID] + 1] = Spring.CreateUnit("crazordrone", px, py, pz, 1, teamID)
-				ad = RazorGrenadeTable[AttackerID][#RazorGrenadeTable[AttackerID]]
-			end
-			if ad and Spring.ValidUnitID(ad) == true then
-				
-				ed = Spring.GetUnitNearestEnemy(ad)
-				if ed then
-					x, y, z = Spring.GetUnitPosition(ed)
-					Spring.SetUnitMoveGoal(ad, x, y, z)
-				end
-			end
-		end,
+        [crazorgrenadeDefID] = function(_,px,py,pz,owner)
+            local team=owner and Spring.GetUnitTeam(owner)
+            if not team then return end
+            local drones={}
+            for _,drone in ipairs(RazorGrenadeTable[owner] or {}) do
+                if Spring.GetUnitIsDead(drone)==false then drones[#drones+1]=drone end
+            end
+            local id=Spring.CreateUnit("crazordrone",px,py,pz,1,team)
+            if not id then return end
+            if #drones>=6 then Spring.DestroyUnit(table.remove(drones,1),true,true) end
+            drones[#drones+1]=id
+            RazorGrenadeTable[owner]=drones
+            local enemy=Spring.GetUnitNearestEnemy(id)
+            if enemy then Spring.SetUnitMoveGoal(id,Spring.GetUnitPosition(enemy)) end
+        end,
 		[jvaryjumpDefID] = function(weaponDefID, px, py, pz, AttackerID)
 			if AttackerID then
 				Spring.SetUnitPosition(AttackerID, px, py + 35, pz)
@@ -770,48 +750,33 @@ if (gadgetHandler:IsSyncedCode()) then
 	end
 	
 	UnitDamageFuncT[tangleGunDefID] = function(unitID, unitDefID, unitTeam, damage, paralyzer, weaponDefID, attackerID, attackerDefID, attackerTeam)
-		if 	not tangledTable[attackerID] then tangledTable[attackerID] = {} end 
-		
-		if 	distanceUnitToUnit(attackerID,tangledTable[attackerID].first) > tangledDisconnectDistance or
-		table.getn(tangledTable[attackerID].others) > 5
-		then 
-			tangledTable[attackerID] = {first = unitID, others={}}
-			
-			cegEventStream = function (persPack)
-				
-				spawnCegAtUnit(unitID, "tangledceg", 0, 10, 0) 
-				persPack.counter = persPack.counter + 1
-				return Spring.GetUnitIsDead(unitID) and persPack.counter < persPack, persPack
-			end
-			
-			createStreamEvent(unitID, cegEventStream, 15, {counter = 0})
-		else		
-			if not tangledTable[attackerID].others[unitID] then		
-				tangledTable[attackerID].others[unitID] = true
-				
-				tangledEventStream = function(persPack)
-					if persPack.counter > 25 or Spring.GetUnitIsDead(persPack.unitID)== true then 
-						return false 
-					end 
-					if Spring.GetUnitIsDead(persPack.first) == true then Spring.DestroyUnit(persPack.unitID,true, false) end
-					
-					persPack.counter = persPack.counter + 1 
-					
-					transferUnitStatusToUnit(persPack.first, persPack.unitID)
-					
-					return true, persPack
-				end
-				
-				createStreamEvent(unitID, tangledEventStream, 25, {
-					first =tangledTable[attackerID].first, 
-				counter = 0})
-			end			
-			
-		end
-		return 0
-	end
-	
-	
+        if not attackerID or Spring.GetUnitIsDead(attackerID)~=false then return 0 end
+        local group=tangledTable[attackerID]
+        if not group or Spring.GetUnitIsDead(group.first)~=false or group.count>=5
+            or distanceUnitToUnit(attackerID,group.first)>tangledDisconnectDistance then
+            tangledTable[attackerID]={first=unitID,count=0,others={}}
+            spawnCegAtUnit(unitID,"ctanglegunstrip",0,10,0)
+        elseif unitID~=group.first and not group.others[unitID] then
+            group.others[unitID]=true
+            group.count=group.count+1
+            GG.EventStream:CreateEvent(function(_,frame,link)
+                if Spring.GetUnitIsDead(link.id)~=false or frame>link.expires then return end
+                if Spring.GetUnitIsDead(link.first)~=false then
+                    Spring.DestroyUnit(link.id,true,false)
+                    return
+                end
+                transferUnitStatusToUnit(link.first,link.id)
+                return frame+25,link
+            end,{first=group.first,id=unitID,expires=Spring.GetGameFrame()+625},Spring.GetGameFrame()+25)
+        end
+        return 0
+    end
+
+    function gadget:UnitDestroyed(id)
+        tangledTable[id]=nil
+        RazorGrenadeTable[id]=nil
+    end
+
 	UnitDamageFuncT[cEfenceWeapondDefID] = function(unitID, unitDefID, unitTeam, damage, paralyzer, weaponDefID, attackerID, attackerDefID, attackerTeam)
 		spawnCegAtUnit(unitID, "cefencesplash", 0, 10, 0)
 		spawnCegAtUnit(attackerID, "cefencesplash", 0, 10, 0)
@@ -1047,7 +1012,7 @@ if (gadgetHandler:IsSyncedCode()) then
 	end
 	
 	UnitDamageFuncT[slicergunDefID] = function(unitID, unitDefID, unitTeam, damage, paralyzer, weaponDefID, attackerID, attackerDefID, attackerTeam)
-		Spring.Echo("jw_projectileimpacts:: FieldScoooper HIt found")
+		if not attackerID or Spring.GetUnitIsDead(attackerID)~=false then return damage end
 		--only if the unit is hitsphere wise big enough
 		hp, maxhp = Spring.GetUnitHealth(unitID)
 		if hp / maxhp < 0.5 and maxhp > 300 then

@@ -390,36 +390,27 @@ function showAlarm(index)
     Show(PepTable[index + 3])
 end
 
-boolPressedButtonTwice = false
-teamID = Spring.GetUnitTeam(unitID)
-
-boolFirstActivation = false
-
-function script.Activate()
-    if boolFirstActivation == false then boolFirstActivation = true end
-
-    boolPressedButtonTwice = true
-    return 1
+-- Only accept a second order after the warning. Alternate on/off inputs
+-- (including keyboard shortcuts) cannot bypass the warning or double-spawn.
+local stage=0
+local function setStage(value)
+    stage=value
+    Spring.SetUnitRulesParam(unitID,"jw_hangar",value,{allied=true})
 end
-
-function script.Deactivate()
-    return 0
+local function enrolled(team)
+    return (GG.ComEnders and GG.ComEnders[team]) or (GG.SuitReturns and GG.SuitReturns[team])
 end
-
-
-function enterTheCommEnder(teamID)
-
-    x, y, z = Spring.GetUnitBasePosition(unitID)
-
-    Spring.CreateUnit("ccomederbunkerdecalfactory", x, y, z, 0, teamID)
-    Sleep(10)
-    HisID = Spring.CreateUnit("ccomender", x, y, z, 0, teamID)
-    Spring.SetUnitBlocking(unitID, false)
-    if HisID then
-        Spring.SetUnitMoveGoal(HisID, x + 250, y, z)
-    end
+local function enterTheCommEnder(team)
+    -- Do the final check and CreateUnit without yielding between hangars.
+    if enrolled(team) then return true end
+    local x,y,z=Spring.GetUnitBasePosition(unitID)
+    local suit=Spring.CreateUnit("ccomender",x,y,z,0,team)
+    if not suit then return false end
+    Spring.CreateUnit("ccomederbunkerdecalfactory",x,y,z,0,team)
+    Spring.SetUnitBlocking(unitID,false)
+    Spring.SetUnitMoveGoal(suit,x+250,y,z)
     HideWrap(MEcha)
-    return HisID
+    return true
 end
 
 function showUP()
@@ -464,10 +455,11 @@ function showUP()
     boolPieceArrived = true
     Move(ArmShell1, y_axis, 0, 150)
 
-    while (boolSpawn == false) do
+    while stage>0 and stage<3 do
 
         Sleep(150)
     end
+    if stage==0 then return end
     Sleep(3000)
     Turn(crane, y_axis, math.rad(math.random(-360, 360)), 12)
     budget = 20000
@@ -507,81 +499,66 @@ function showUP()
     Move(Kreis02, y_axis, -72, 15)
 end
 
-function inYourOwnTime()
-    while (boolFirstActivation == false) do
-        Sleep(50)
-    end
-    StartThread(spawnCommander)
-    Move(center, y_axis, 0, 60)
+local function deploy(team)
+    Move(center,y_axis,0,60)
     StartThread(showUP)
+    Sleep(4200)
+    Spring.PlaySoundFile("sounds/citadell/bushthebutton.wav")
+    Sleep(20000)
+    if team~=Spring.GetUnitTeam(unitID) then setStage(0); return end
+    setStage(2)
+    while stage==2 do
+        showAlarm(2)
+        Sleep(350)
+        showAlarm(1)
+        Sleep(350)
+    end
+    showAlarm(3)
+    Spring.PlaySoundFile("sounds/citadell/comEnderDeploy.wav")
+    Sleep(22000)
+    if team~=Spring.GetUnitTeam(unitID) or not enterTheCommEnder(team) then
+        setStage(0)
+        showAlarm(1)
+        return
+    end
+    setStage(4)
+    Sleep(5000)
+    for i,axis in ipairs(inAxTable) do Turn(axis,x_axis,0,1.2/i) end
+    for i,axis in ipairs(outAxTable) do Turn(axis,x_axis,0,1.2/i) end
+    for i,shield in ipairs(shieldTable) do Turn(shield,x_axis,0,1.2/i) end
+    showAlarm(2)
+    WMove(center,y_axis,-50,5)
+    showAlarm(1)
+    Move(center,y_axis,-150,5)
+    if math.random(0,1)==1 then
+        Sleep(6*60*10000)
+        Spring.PlaySoundFile("sounds/citadell/centpropagendspeech.ogg",0.9)
+    end
 end
 
 function script.Create()
+    setStage(0)
     showAlarm(1)
     resetT(EarthTable)
-    Move(center, y_axis, -300, 0)
-    StartThread(inYourOwnTime)
+    Move(center,y_axis,-300,0)
 end
 
-boolSpawn = false
-function spawnCommander()
-    if GG.ComEnders == nil then GG.ComEnders = {} end
-
-    if GG.ComEnders[teamID] == nil then
-        Sleep(4200)
-
-        --play Warning Message Here: "Warning! You requested direct insertion into the Battlefield. By Universal Union Law the Buttonpressing Individual hereby, declares The U^2 responsibilitys nil and void- should he find irreversible neural death on the Battlefield! Button Up here."
-        Spring.PlaySoundFile("sounds/citadell/bushthebutton.wav")
-        Sleep(20000)
-        boolPressedButtonTwice = false
-        showAlarm(2)
-        while boolPressedButtonTwice == false do
-            showAlarm(2)
-            Sleep(350)
-            showAlarm(1)
-            Sleep(350)
-        end
-        showAlarm(3)
-        -- Screen goes Black and then comes back
-        --play Warning Message: "Binding Agreement is processed. Comander teleported. Comander Capsule inserted. Lock Sealed. Atmospheric Preasure in HangarBay. Please keep limbs inside the capsule at all times. Outside Temperature is 42 � Degrees. Good Luck, Comander."
-        Spring.PlaySoundFile("sounds/citadell/comEnderDeploy.wav")
-        --check ComEnderTable for not allready spawned
-        boolSpawn = true
-        Sleep(22000)
-        lteamID = Spring.GetUnitTeam(unitID)
-        --spin UP Sensor
-
-
-
-        if GG.ComEnders == nil then GG.ComEnders = {} end
-        if GG.ComEnders[teamID] == nil then
-            idEal = enterTheCommEnder(lteamID)
-            GG.ComEnders[teamID] = idEal
-            Sleep(5000)
-            for i = 1, #inAxTable, 1 do
-                Turn(inAxTable[i], x_axis, math.rad(0), 1.2 / i)
-            end
-
-            for i = 1, #outAxTable, 1 do
-                Turn(outAxTable[i], x_axis, math.rad(0), 1.2 / i)
-            end
-
-            for i = 1, #shieldTable, 1 do
-                Turn(shieldTable[i], x_axis, math.rad(0), 1.2 / i)
-            end
-            showAlarm(2)
-            WMove(center, y_axis, -50, 5)
-            showAlarm(1)
-            Move(center, y_axis, -150, 5)
-        end
-    end
-
-    if math.random(0, 1) == 1 then
-        Sleep(6 * 60 * 10000)
-        Spring.PlaySoundFile("sounds/citadell/centpropagendspeech.ogg", 0.9)
+local function order()
+    if stage==0 then
+        local team=Spring.GetUnitTeam(unitID)
+        if enrolled(team) then setStage(4); return end
+        setStage(1)
+        StartThread(deploy,team)
+    elseif stage==2 then
+        setStage(3)
     end
 end
-
-function script.Killed()
+function script.Activate()
+    order()
+    return 1
+end
+function script.Deactivate()
+    if stage==2 then order() end
     return 0
 end
+function script.Killed() return 0 end

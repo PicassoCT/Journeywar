@@ -85,8 +85,8 @@ function script.Killed()
 	EmitSfx(center,1025)	
 	EmitSfx(center,1026)	
 		for i=1,32 do
-			xc,yc,zc=math.random(-1,1),math.random(0.1,0.2),math.random(-1,1)
-			norm=math.sqrt(xc^2+yc^2+zc^2)
+			local xc,yc,zc=math.random()*2-1,0.1+math.random()*0.1,math.random()*2-1
+			local norm=math.sqrt(xc^2+yc^2+zc^2)
 			xc,yc,zc=xc/norm ,yc/norm ,zc/norm
 			Spring.SpawnCEG("firefive",x,y+10,z,xc,yc,zc, 50,0)	
 		end

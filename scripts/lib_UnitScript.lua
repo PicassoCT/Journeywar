@@ -95,52 +95,32 @@ gaiaTeamID= Spring.GetGaiaTeamID()
 return false
 end
 
---> Grabs every Unit in a circle, filters out the unitid or teamid if given
-function getAllInCircle(x, z, Range, unitID, teamid)
-	if not x or not z then
-		return {}
-	end
-	if not Range then assert(Range) end
-	
-	T = {}
-	if teamid then
-		T = Spring.GetUnitsInCylinder(x, z, Range, teamid)
-	else
-		T = Spring.GetUnitsInCylinder(x, z, Range)
-	end
-	
-	if unitID and T and #T > 1 and type(unitID) == 'number' then
-		for num, id in pairs(T) do
-			if id == unitID then
-				table.remove(T, num)
-			end
-		end
-	end
-	return T
+-- The querying unit can be the only result. Engine lists have unique IDs.
+local function withoutUnit(list, exclude)
+    if not list then return {} end
+    if type(exclude)=="number" then
+        for i=1,#list do
+            if list[i]==exclude then
+                table.remove(list,i)
+                break
+            end
+        end
+    end
+    return list
 end
 
---> Grabs every Unit in a circle, filters out the unitid or teamid if given
-function getAllInSphere(x, y, z, Range, unitID, teamid)
-	if not x or not z then
-		return {}
-	end
-	if not Range then assert(Range) end
-	
-	T = {}
-	if teamid then
-		T = Spring.GetUnitsInSphere(x, y, z, Range, teamid)
-	else
-		T = Spring.GetUnitsInSphere(x, y, z, Range)
-	end
-	
-	if unitID and T and #T > 1 and type(unitID) == 'number' then
-		for num, id in pairs(T) do
-			if id == unitID then
-				table.remove(T, num)
-			end
-		end
-	end
-	return T
+function getAllInCircle(x,z,radius,exclude,team)
+    if not x or not z then return {} end
+    assert(radius)
+    if team then return withoutUnit(Spring.GetUnitsInCylinder(x,z,radius,team),exclude) end
+    return withoutUnit(Spring.GetUnitsInCylinder(x,z,radius),exclude)
+end
+
+function getAllInSphere(x,y,z,radius,exclude,team)
+    if not x or not y or not z then return {} end
+    assert(radius)
+    if team then return withoutUnit(Spring.GetUnitsInSphere(x,y,z,radius,team),exclude) end
+    return withoutUnit(Spring.GetUnitsInSphere(x,y,z,radius),exclude)
 end
 
 function isUnitEnemy(teamID, id)
@@ -724,8 +704,8 @@ end
 
 --> GetDistanceNearestEnemy
 function distanceNearestEnemy(id)
-	ed = Spring.GetUnitNearestEnemy(id)
-	return distanceUnitToUnit(id, ed)
+    local enemy = Spring.GetUnitNearestEnemy(id)
+    return distanceUnitToUnit(id,enemy) or math.huge
 end
 
 --> returns the gh, the units heigth and wether the unit is underground
@@ -750,40 +730,30 @@ end
 
 --> Grabs every Unit in a circle, filters out the unitid
 function getInCircle(unitID, Range, teamid)
-	
-	x, _, z = Spring.GetUnitBasePosition(unitID)
+    local x, _, z = Spring.GetUnitBasePosition(unitID)
 	return getAllInCircle(x,z, Range, unitID, teamid)
 	
 end
 
 --> Returns the nearest Enemy 
 function getNearestGroundEnemy(id, UnitDefs)
-	ed = Spring.GetUnitNearestEnemy(id)
-	if ed then
-		--early out
-		eType = Spring.GetUnitDefID(ed)
-		
-		if UnitDefs[eType].isAirUnit == false then return ed end
-		eTeam = Spring.GetUnitTeam()
-		allUnitsOfTeam = Spring.GetTeamUnits(eTeam)
-		mindist = math.huge
-		foundUnit = nil
-		if Spring.GetUnitIsDead(id) == true or Spring.GetUnitIsDead(ied) == true then return nil end 
-		
-		process(allUnitsOfTeam,
-		function(ied)					
-			if ied ~= ed then
-				distUnit = distanceUnitToUnit(id, ied)
-				if distUnit and distUnit < mindist then
-					if UnitDefs[Spring.GetUnitDefID(ied)].isAirUnit == false then
-						mindist = distUnit
-						foundUnit = ied
-					end
-				end
-			end
-		end)
-		if Spring.ValidUnitID(foundUnit) == true then return foundUnit end
-	end
+    if not doesUnitExistAlive(id) then return end
+    local enemy = Spring.GetUnitNearestEnemy(id)
+    if not doesUnitExistAlive(enemy) then return end
+    local def = UnitDefs[Spring.GetUnitDefID(enemy)]
+    if def and not def.isAirUnit then return enemy end
+
+    local team = Spring.GetUnitTeam(enemy)
+    if not team then return end
+    local closest, best = nil, math.huge
+    for _,other in ipairs(Spring.GetTeamUnits(team)) do
+        local otherDef = UnitDefs[Spring.GetUnitDefID(other)]
+        if otherDef and not otherDef.isAirUnit and doesUnitExistAlive(other) then
+            local d = Spring.GetUnitSeparation(id, other)
+            if d and d<best then closest, best = other, d end
+        end
+    end
+    return closest
 end
 
 --> return the Name of a UnitPiece as String
@@ -849,16 +819,17 @@ State= Spring.GetUnitStates(orgID)
 end
 
 --> Transfer UnitStats
-function transferUnitStatusToUnit(id, targetID)
-	exP = Spring.GetUnitExperience(id)
-	hp, maxHP, para, cap, bP = Spring.GetUnitHealth(id)
-	newhp, newmaxHP, _, _, _ = Spring.GetUnitHealth(targetID)
-	Spring.SetUnitExperience(targetID, exP)
-	
-	factor = 1 / (hp / maxHP)
-	hp = math.ceil(newmaxHP * factor)
-	
-	Spring.SetUnitHealth(targetID, { health = hp, capture = cap, paralyze = para, build = bP })
+function transferUnitStatusToUnit(id,target)
+    if not id or not target then return false end
+    local hp,maximum,para,capture,progress=Spring.GetUnitHealth(id)
+    if not hp or hp<=0 or not maximum or maximum<=0 then return false end
+    Spring.SetUnitExperience(target,Spring.GetUnitExperience(id) or 0)
+    -- Experience can change the new maximum in Recoil.
+    local _,targetMax=Spring.GetUnitHealth(target)
+    if not targetMax then return false end
+    Spring.SetUnitHealth(target,{health=targetMax*math.min(1,hp/maximum),capture=capture,
+        paralyze=para*targetMax/maximum,build=progress})
+    return true
 end
 
 function moveUnitToUnit(id , target, ox, oy, oz)
@@ -975,32 +946,11 @@ function destroyUnitConditional(id, selfd, reclaimed )
 end
 
 function doesUnitExistAlive(id)
-	valid = Spring.ValidUnitID(id)
-	if valid == nil or valid == false then
-		--echo("doesUnitExistAlive::Invalid ID")
-		return false 
-	end
-	
-	dead = Spring.GetUnitIsDead(id)
-	if  dead == nil or dead == true then 
-	--echo("doesUnitExistAlive::Dead Unit")
-	return false 
-	end
-	
-	return true	
+    return type(id)=="number" and Spring.ValidUnitID(id)==true and Spring.GetUnitIsDead(id)==false
 end
 
--->Unit Verfication
-function isAlive(unitid)
-	if not unitid then return false end
-	
-	isDead = Spring.GetUnitIsDead(unitid)
-	if isDead == nil then return true end
-	
-	if isDead and isDead == true then return false end
-	
-	return true
-
+function isAlive(id)
+    return doesUnitExistAlive(id)
 end
 
 -->lambda compatible filter function
@@ -2593,7 +2543,7 @@ end
 
 -->itterates over a table, executing a function with a argumentTable
 function elementWise(T, fooNction, ArghT)
-	reTable = {}
+	local reTable = {}
 	
 	for k, v in pairs(T) do
 		reTable[k] = fooNction(T[k], ArghT)
@@ -2604,7 +2554,7 @@ end
 
 -->recursive itterates over a Keytable, executing a function 
 function recElementWise(T, fooNction, ArghT)
-	reTable = {}
+	local reTable = {}
 	
 	for k, v in pairs(T) do
 		if type(T[k]) ~= "table" then
@@ -2682,10 +2632,7 @@ end
 
 --> Validator
 validator = function(id)
-	deadOrAlive = Spring.GetUnitIsDead(id)
-	if deadOrAlive and deadOrAlive == false then
-		return id
-	end
+    if doesUnitExistAlive(id) then return id end
 end
 
 function contains(T, key)
@@ -2705,78 +2652,41 @@ end
 --> takes a Table, and executes Function on it
 -- non Function Values are handed to the function following it
 -- returning nil removes a element from the process chain
-function process(Table, ...)
-	local arg = { ... }
-	local arg = arg; if (not arg) then arg = { ... }; arg.n = #arg end
-	T = {}
-	if Table then
-		T = Table
-	else
-		if lib_boolDebug == true then
-			echo("Lua:lib_UnitScript:Process: No Table handed over")
-			return
-		end
-	end
-	if not arg then echo("No args in process") return end
-	if type(arg) == "function" then return elementWise(T, arg) end
-	
-	
-	TempArg = {}
-	TempFunc = {}
-	--if not arg then return Table end
-	
-	for _, f in pairs(arg) do
-		if type(f) == "function" then
-			T = elementWise(T, f, TempArg)
-			TempArg = {}
-		else
-			TempArg[#TempArg + 1] = f
-		end
-	end
-	return T
+local function applyFilters(map, values, ...)
+    -- A filter may call process again. Keep both its input and its pending
+    -- arguments local to this invocation and preserve argument order.
+    local result = values or {}
+    local args = {}
+    for i=1,select("#",...) do
+        local item = select(i,...)
+        if type(item)=="function" then
+            result = map(result,item,args)
+            args = {}
+        else
+            args[#args+1] = item
+        end
+    end
+    return result
 end
 
--->traverses tables and applys a function to them
-function recProcess(Table, ...)
-	local arg = { ... }
-	local arg = arg; if (not arg) then arg = { ... }; arg.n = #arg end
-	T = {}
-	if Table then T = Table else echo("Lua:lib_UnitScript:Process: No Table handed over") return end
-	if not arg then echo("No args in process") return end
-	if type(arg) == "function" then return elementWise(T, arg) end
-	
-	
-	TempArg = {}
-	TempFunc = {}
-	--if not arg then return Table end
-	
-	for _, f in pairs(arg) do
-		if type(f) == "function" then
-			T = recElementWise(T, f, TempArg)
-			TempArg = {}
-		else
-			TempArg[#TempArg + 1] = f
-		end
-	end
-	return T
+function process(values, ...)
+    return applyFilters(elementWise,values,...)
+end
+
+function recProcess(values, ...)
+    if values then return applyFilters(recElementWise,values,...) end
 end
 
 --======================================================================================
 --Section: Geometry/Math functions
 --======================================================================================
 
-function getNearestPositionOnCircle(pCenter, Radius, pPos)
-local rPos={x=0,y=0,z=0}
-
-rPos.x = pCenter.x + Radius* ((pPos.x - pCenter.x)/ math.sqrt((pPos.x-pCenter.x)^2 + (pPos.z- pCenter.z)^2))
-rPos.z = pCenter.z + Radius* ((pPos.z- pCenter.z)/ math.sqrt((pPos.x-pCenter.x)^2 + (pPos.z- pCenter.z)^2))
---circle equation solved for z: sqrt( -([(pCenter.z -b)/m]- pCenter.x)^2  + Radius) + pCenter.z =   rPos.z
---circle equation solved for x: x  = sqrt(Radius - (z -pCenter.z)^2) + 
-
-
-return rPos
+function getNearestPositionOnCircle(center,radius,pos)
+    local dx,dz = pos.x-center.x,pos.z-center.z
+    local d = math.sqrt(dx*dx+dz*dz)
+    if d==0 then return {x=center.x+radius,y=0,z=center.z} end
+    return {x=center.x+radius*dx/d,y=0,z=center.z+radius*dz/d}
 end
-
 
 function computateBendLimits(piecename,parent)
 	paPosX,paPosY,paPosZ=Spring.GetUnitPiecePosition(unitID,parent)
@@ -2899,15 +2809,15 @@ function getCubeSphereRad(x, y, z)
 	if yz > xy and yz > xz then return math.sqrt(y * y + z * z) end
 end
 
-function topsideRayTrace(pWorldx,pWorldy, Objects)
-	default = -math.huge
-	
-	for _,obj in pairs(Objects) do
-		if isPointInSquare(obj.pos, obj.p1,obj.p2,obj.p3, obj.p4) == true then return obj.pos.py end
-		
-	end
-	
-	return default
+function topsideRayTrace(pWorldx, pWorldy, objects)
+    local point = {x=pWorldx, y=pWorldy}
+    local highest = -math.huge
+    for _,obj in pairs(objects) do
+        if isPointInSquare(point, obj.p1, obj.p2, obj.p3, obj.p4) then
+            highest = math.max(highest, obj.pos.py)
+        end
+    end
+    return highest
 end
 
 function isPointInSquare(P, s1, s2, s3, s4)
@@ -3233,30 +3143,15 @@ end
 
 -->Checks wether a point is within a triangle
 function pointWithinTriangle(x1, y1, x2, y2, x3, y3, xt, yt)
-	
-	--triAngleDeterminates
-	x1x2 = 0.5 * (x1 * y2 - x2 * y1)
-	x2x3 = 0.5 * (x2 * y3 - x3 * y2)
-	x3x1 = 0.5 * (x3 * y1 - x1 * y3)
-	--pointAngleDeterminates
-	x1xt = 0.5 * (x1 * yt + xt * y1)
-	x2xt = 0.5 * (x2 * yt + xt * y2)
-	x3xt = 0.5 * (x3 * yt + xt * y3)
-	
-	det1 = x1x2 + x1xt + x2xt --x1x2xt
-	det2 = x2xt + x3xt + x2x3 --x3x2xt
-	det1 = x3xt + x3x1 + x1xt --x1x3xt
-	detSum = det1 + det2 + det3
-	if detSum < 0 then
-		--Point is outside of triAngle
-		return true
-	end
-	
-	if detSum >= 0 then
-		--Point is inside of triAngle
-		return false
-	end
+    -- Barycentric numerators, with boundary points inside for either winding.
+    local area = (x2-x1)*(y3-y1) - (y2-y1)*(x3-x1)
+    if area==0 then return false end
+    local u = (xt-x1)*(y3-y1) - (yt-y1)*(x3-x1)
+    local v = (x2-x1)*(yt-y1) - (y2-y1)*(xt-x1)
+    if area>0 then return u>=0 and v>=0 and u+v<=area end
+    return u<=0 and v<=0 and u+v>=area
 end
+
 function distanceToLine(P1, P2, APos)
 	return math.abs((P2.y -P1.y)*APos.x - (P2.x -P1.x)*APos.y +(P2.x *P1.y) - (P2.y*P1.x))/
 	math.sqrt( (P2.y -P1.y)*(P2.y -P1.y) + (P2.x -P1.x)*(P2.x -P1.x));
@@ -3308,12 +3203,8 @@ function distance(x, y, z, xa, ya, za)
 end
 
 function getUnitVariable(unitID, varname)
-	
-	env = Spring.UnitScript.GetScriptEnv(unitID)
-	
-	if env and env.varname then
-		return env.varname
-	end
+    local env = Spring.UnitScript.GetScriptEnv(unitID)
+    if env then return env[varname] end
 end
 
 function setParent(unitID, child)
@@ -3363,33 +3254,18 @@ end
 
 
 -->returns the Distance between two units
-function distanceUnitToUnit(idA, idB)
-	assert(type(idA)=="number")
-	assert(type(idB)=="number")
-	
-	if lib_boolDebug == true then
-		if (not idA or type(idA) ~= "number") then echo("Not existing idA or not a number"); return nil; end
-		if (not idB or type(idB) ~= "number") then echo("Not existing idB or not a number"); return nil; end
-		if Spring.ValidUnitID(idA) == false then echo("distanceUnitToUnit::idA Not a valid UnitID"); return nil; end
-		if Spring.ValidUnitID(idB) == false then echo("distanceUnitToUnit::idB Not a valid UnitID"); return nil; end
-	end
-	
-	x, y, z = Spring.GetUnitPosition(idA)
-	xb, yb, zb = Spring.GetUnitPosition(idB)
-	
-	if not x then def = Spring.GetUnitDefID(idA); echo("distanceToUnit::Invalid Unit "..UnitDefs[def].name.." - no position recived") 
-		return 
-	end
-	if not xb and idB and Spring.GetUnitDefID(idB) then echo("distanceToUnit::Invalid Unit "..UnitDefs[Spring.GetUnitDefID(idB)].name.." - no position recived") 
-		return 
-	end
-	return distance(x, y, z, xb, yb, zb)
+function distanceUnitToUnit(idA,idB)
+    if type(idA)~="number" or type(idB)~="number" then return end
+    local x,y,z = Spring.GetUnitPosition(idA)
+    local xb,yb,zb = Spring.GetUnitPosition(idB)
+    if x and xb then return distance(x,y,z,xb,yb,zb) end
 end
 
 --> gives a close hunch at the distance and avoids expensive sqrt math by using herons Algo
 function approxDist(x, y, z, digitsPrecision)
-	resultSoFar = x * x + y * y + z * z
-	lastResult = resultSoFar
+	local resultSoFar = x * x + y * y + z * z
+	if resultSoFar==0 then return 0 end
+	local lastResult = resultSoFar
 	for i = 1, digitsPrecision do
 		lastResult = (lastResult + resultSoFar / lastResult) / 2
 	end
@@ -5602,8 +5478,10 @@ function PlaySoundByUnitDefID(unitdef, soundfile, loudness, Time, nrOfUnitsParal
 	if not unitdef then return false end
 	if predelay and predelay > 0 then Sleep(predelay) end
 	
-	loud = loudness or 1
+	local loud = loudness or 1
 	if loud == 0 then loud = 1 end
+	Time = Time or 0
+	nrOfUnitsParallel = nrOfUnitsParallel or 1
 	
 	if GG.UnitDefSoundLock == nil then GG.UnitDefSoundLock = {} end
 	if GG.UnitDefSoundLock[unitdef] == nil then GG.UnitDefSoundLock[unitdef] = 0 end
@@ -5752,9 +5630,9 @@ function delayedCommand(id, command, target, option, framesToDelay)
 	
 end
 function isTransported(unitID)
-	transporterID = Spring.GetUnitTransporter(unitID)
-	return ( transporterID ~= nil)
+    return Spring.GetUnitTransporter(unitID)~=nil
 end
+
 -->Generic Simple Commands
 function Command(id, command, tarGet, option)
 	local target = tarGet

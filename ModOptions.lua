@@ -30,6 +30,8 @@
 --
 
 local options = {
+  { key="jwattrition", type="number", name="Border skirmish", section="gamemode", def=0, min=0, max=100, step=1,
+    desc="Win by destroying this many completed enemy combat units. Zero keeps normal elimination rules." },
 -- do deployment and tactics even work?
   {
     key    = 'gamemode',

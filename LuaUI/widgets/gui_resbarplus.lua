@@ -622,11 +622,12 @@ function widget:DrawScreen()
 		local curElevel,curEstore,curEpull,curEinc,curEexpense,curEshare,curEsent,curErecieved = Spring.GetTeamResources(myTeam, 'energy')
 		local curMlevel,curMstore,curMpull,curMinc,curMexpense,curMshare,curMsent,curMrecieved = Spring.GetTeamResources(myTeam, 'metal')
 		
+		if not curElevel or not curMlevel then gl.PopMatrix(); return end
 		curElevel = math_floor(curElevel)
 		curMlevel = math_floor(curMlevel)
 		
-		local curEpct = curElevel / curEstore
-		local curMpct = curMlevel / curMstore
+		local curEpct = curEstore>0 and math.min(1,math.max(0,curElevel / curEstore)) or 0
+		local curMpct = curMstore>0 and math.min(1,math.max(0,curMlevel / curMstore)) or 0
 		
 		gl_Blending(true)
 		gl_Color(1, 1, 1, 1)
@@ -654,7 +655,7 @@ function widget:DrawScreen()
 		
 		DrawEbar(curEpct)
 		
-		local curEsharepct=curEstore/curEshare
+		
 		
 		DrawEShare(eshare)
 		

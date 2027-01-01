@@ -5,7 +5,7 @@ local unitDef = {
 	Description = " unrooted Beanstalk, hovering from the Larange Point <Mainbuilding>",
 	objectName = "beanstalk.s3o",
 	script = "mbeanstalkscript.lua",
-	buildPic = "jbeanstalk.png",
+	buildPic = "beanstalk.png",
 	--cost
 	buildCostMetal = 100,
 	buildCostEnergy = 12,
@@ -24,6 +24,7 @@ local unitDef = {
 	MovementClass = "Default2x2",
 	TurnRate = 50,
 	onOffAble=true,
+    activateWhenBuilt=true,
 	upRight=true,
 	radardistance=750,
 	sightDistance = 700,
@@ -31,9 +32,9 @@ local unitDef = {
 	explodeAs = "defaultweapon",
 	
 	
-	EnergyStorage = 200,
+	EnergyStorage = 3000,
 	EnergyUse = 15,
-	MetalStorage = 200,
+	MetalStorage = 3000,
 	EnergyMake = 75, 
 	MakesMetal = 5, 
 	MetalMake = 5,	

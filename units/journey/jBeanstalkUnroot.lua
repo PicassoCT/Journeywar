@@ -1,10 +1,10 @@
 local unitName = "jbeanstalkunroot"
 local unitDef = {
 	name = "Unroot Beanstalk",
-	Description = " the beanstalk rips its root out of the ground to travell along the surface. <Ability>",
+	Description = "Place a marker to uproot. Switch the mobile Beanstalk off to take root again. <Ability>",
 	objectName = "emptyObjectIsEmpty.s3o",
-	script = "placeholder.lua",
-	buildPic = "jupgrade.png",
+	script = "upgrade_token.lua",
+	buildPic = "jbeanstalkunroot.png",
 	--cost
 	maxdamage=1050,
 	nanocolor=[[0 0.9 0.9]],

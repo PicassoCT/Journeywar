@@ -1,90 +1,33 @@
 function gadget:GetInfo()
-    return {
-        name = "jw_guiReciver",
-        desc = "Recives messages from the gui thread",
-        author = "zwzsg",
-        date = "3rd of May 2010",
-        license = "Free",
-        layer = 0,
-        version = 1,
-        enabled = true
-    }
+    return {name="jw_guiReciver",desc="Commander and tactical zone orders",layer=0,enabled=true}
 end
+if not gadgetHandler:IsSyncedCode() then return false end
 
--- modified the script: only corpses with the customParam "featuredecaytime" will disappear
-
-if (gadgetHandler:IsSyncedCode()) then
-
-    local ZoneDefs = {
-        [UnitDefNames["triggerzone"].id] = true,
-        [UnitDefNames["actionzone"].id] = true,
-        [UnitDefNames["reservoirzone"].id] = true,
-    }
-
-    function NxtIofChar(startindex, str, char)
-        for i = startindex + 1, string.len(str), 1 do
-            if str:sub(i, i) == char then return i end
+local zones={TZ="triggerzone",AZ="actionzone",RZ="reservoirzone"}
+local removable={}
+for _,name in pairs(zones) do removable[UnitDefNames[name].id]=true end
+function gadget:RecvLuaMsg(msg,player)
+    local _,active,spectator,team=Spring.GetPlayerInfo(player)
+    if not active or spectator or not team then return end
+    local target,upgrade=msg:match("^UPG|(%d+)|([A-Z]+)$")
+    if upgrade then
+        local id=GG.ComEnders and GG.ComEnders[team]
+        if id and id==tonumber(target) and Spring.GetUnitTeam(id)==team and Spring.GetUnitIsDead(id)==false then
+            local env=Spring.UnitScript.GetScriptEnv(id)
+            if env and env.theActualUpgrade then
+                Spring.UnitScript.CallAsUnit(id,env.theActualUpgrade,upgrade)
+            end
         end
-        return string.len(str)
+        return
     end
-
-    function gadget:RecvLuaMsg(msg, playerID)
-        if msg then
-            ident =  string.lower(string.sub(msg, 1, 3))
-			
-			if GG.BoolDebug and GG.BoolDebug == true then
-            Spring.Echo("RecvLuaMsg"..msg)
-			end
-			
-            if ident == "upg" then
-                name, active, spectator, teamID, allyTeamID, pingTime, cpuUsage, country, rank, _ = Spring.GetPlayerInfo(playerID)
-
-                if GG.ComEnders ~= nil and GG.ComEnders[teamID] ~= nil then
-                    id = GG.ComEnders[teamID]
-
-                    local env = Spring.UnitScript.GetScriptEnv(id)
-                    if env then
-                        --- -Spring.Echo("Upgrade "..string.ident(msg,5,string.len(msg)).." i choose You")
-                        env.theActualUpgrade(string.sub(msg, 5, string.len(msg)))
-                    end
-                end
-            end
-
-            if ident == "dea" then
-                name, active, spectator, teamID, allyTeamID, pingTime, cpuUsage, country, rank, _ = Spring.GetPlayerInfo(playerID)
-                --TODO coordx|coordz| type of Zone
-
-                firstStop = NxtIofChar(3, msg, "|")
-                secondStop = NxtIofChar(firstStop, msg, "|")
-                thirdStop = NxtIofChar(secondStop, msg, "|")
-                --Spring.Echo("Stop:"..firstStop.." "..secondStop.." "..thirdStop)
-
-                typeOfZone = string.lower(string.sub(msg, firstStop + 1, secondStop - 1))
-                coordx = string.sub(msg, secondStop + 1, thirdStop - 1)
-                coordz = string.sub(msg, thirdStop + 1, string.len(msg))
-
-
-                if typeOfZone == "tz" then
-                    GG.UnitsToSpawn:PushCreateUnit("triggerzone", coordx, 0, coordz, 0, teamID)
-                elseif typeOfZone == "az" then
-                    GG.UnitsToSpawn:PushCreateUnit("actionzone", coordx, 0, coordz, 0, teamID)
-                elseif typeOfZone == "rz" then
-                    GG.UnitsToSpawn:PushCreateUnit("reservoirzone", coordx, 0, coordz, 0, teamID)
-                elseif typeOfZone == "del" then
-                    TableOfUnits = Spring.GetUnitsInCylinder(coordx, coordz, 50)
-                    if TableOfUnits and #TableOfUnits > 0 then
-                        for i = 1, #TableOfUnits do
-                            id = Spring.GetUnitDefID(TableOfUnits[i])
-                            if id and ZoneDefs[id] then
-                                Spring.DestroyUnit(TableOfUnits[i], false, true)
-                            end
-                        end
-                    end
-                end
-
-                if teamID then
-                end
-            end
+    local kind,x,z=msg:match("^DEA|([A-Z]+)|([%d%.]+)|([%d%.]+)$")
+    x,z=tonumber(x),tonumber(z)
+    if not x or not z or x>Game.mapSizeX or z>Game.mapSizeZ then return end
+    if zones[kind] then
+        GG.UnitsToSpawn:PushCreateUnit(zones[kind],x,Spring.GetGroundHeight(x,z),z,0,team)
+    elseif kind=="DEL" then
+        for _,id in ipairs(Spring.GetUnitsInCylinder(x,z,50,team)) do
+            if removable[Spring.GetUnitDefID(id)] then Spring.DestroyUnit(id,false,true) end
         end
     end
 end

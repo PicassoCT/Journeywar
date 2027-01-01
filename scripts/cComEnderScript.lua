@@ -6,29 +6,8 @@ include "lib_Animation.lua"
 include "lib_Build.lua" 
 
 
---TODOs
--- Ammonitionfactory
--- Razordronefactory
--- Jumpjets
--- LazarusDevice
--- Radar
--- Jammer
--- Shotgun
--- TangleGun
--- EaterRockets
--- AA-Rockets
--- 10 Slicer
--- Flaregun
--- Eaters
-
-
---<Localised Functions>
-local echo= Spring.Echo
-local spSetUnitExperience=	Spring.SetUnitExperience
+-- Animation rig, gait, equipment and Recoil weapon callbacks.
 local spPlaySoundFile=Spring.PlaySoundFile
-local spGetUnitPiecePosDir=Spring.GetUnitPiecePosDir
-local spGetUnitHeading=Spring.GetUnitHeading
---</Localised Functions>	
 
 --<PIECES>
 overArmour={}
@@ -1151,10 +1130,6 @@ basics[#basics+1]=TR34
 basics[#basics+1]=TR35
 basics[#basics+1]=TR36
 basics[#basics+1]=TR38
-for i=basicsStart, #basics,1 do
-	Spin(basics[i],x_axis,math.rad(42*-1^i),0.01)
-end
-
 SliceGun={}
 
 gLauncher={}
@@ -1188,467 +1163,17 @@ allWeaponsPieces={cMagneto, RazorDroneFactory, SunBurstTable, cSniper , Eater ,S
 --/changed
 
 --]]
---<STATS>
-boolCanFire=true
 
---Enumeration of attributes
-eProperty=1
-
-eWalkSpeed=1
-eWalkSpeedLimit=2
-eAmor=3
-eAmorMax=4
-eStabilityinternal=5
-eStabilityRegeneratRate=6
-eStabilityMax=7
-eSensorRadiusLvl=8
-eSensorRadius=9
-eSensorLvlMax=10
-eAmmonition=11
-eAmmonitionMax=12
-eStability=13
-
-Stats={}
---Speed can sin below 1.0 resulting in a stationary comender
-walkSpeed=1.0 --final result
-currSpeed=1.0 --speed the whole unit got upgraded to
-walkSpeedLimit=3.0 --maximum
-
-Stats[eProperty]={}
-Stats[eProperty][eWalkSpeed]=walkSpeed
-Stats[eProperty][eWalkSpeedLimit]=walkSpeedLimit
-Stats[eProperty][eAmor]=0
-Stats[eProperty][eAmorMax]=4		--ArmourMax
-
--- stability is mainly reduced by weapons.. comender can topple over if firing with to low stability
-Stats[eProperty][eStabilityinternal]=2.0		--stability --the CalcedValue
-
-Stats[eProperty][eStabilityRegeneratRate]=0.05	--stabilityRegenerationRate
-Stats[eProperty][eStabilityMax]=6		--stabilityMax
-
-Stats[eProperty][eSensorRadiusLvl]=1.0--SensorRadiusLVL
-Stats[eProperty][eSensorRadius]=Spring.GetUnitSensorRadius(unitID,"los")--sensorRadius
-Stats[eProperty][eSensorLvlMax]=5
-
-Stats[eProperty][eAmmonition]= 100	
-Stats[eProperty][eAmmonitionMax] = 100
-
-Stats[eProperty][eStability]=2 --stability Level
-
-
-shieldsToShowWrap={}
-
-for i=16, 28, 1 do
-	shieldsToShowWrap[#shieldsToShowWrap+1]={}
-	piecename="shield"..i
-	shieldsToShowWrap[#shieldsToShowWrap]=piece(piecename)
-	
-end
-
-
---Stats[eProperty][eAmmonition] -is refilled at the citadell
-Stats[eProperty][eAmmonition]=100
-Stats[eProperty][eAmmonitionMax]=100
-
-teamID=Spring.GetUnitTeam(unitID)
---</STATS>
---<ONUPGRADESHOW>
-function showRazorDroneFactory()
-	showT(RazorDroneFactory)
-end
-function showShotgun()
-	showT(cMagneto)
-	Spin(bullets,y_axis,math.rad(-42),0.01)
-	Spin(bullets,x_axis,math.rad(42),0.01)
-	Spin(bullets,z_axis,math.rad(24),0.01)
-end
-function showSunburst()
-	if 	Weapons[eTractorGun][1]== 1 then Show(SunBurst1) end
-	if 	Weapons[eTractorGun][1]== 2 then Show(SunBurst2) end
-	if 	Weapons[eTractorGun][1]== 3 then Show(SunBurst3) end
-end
-function showGLauncher()
-	for i=1,#gLauncher,1 do 
-		Show(gLauncher[i])
-	end 
-end 
-function showEater()
-	for i=1,Weapons[eEater][eWeapnLvl],1 do
-				Show(Eater[i])
-	end		
-
-end
-function showTangleGun()
-	showT(tangleGunT)
-	Spin(TangleRota,y_axis,math.rad(-512),0.5)
-	Spin(TangleRota,x_axis,math.rad(-12),0.5)
-end
-function showSliceGun()
-	showT(cFieldScooper) 
-end
-function showSniper()
-	for i=1,#cSniper,1 do
-		Show(cSniper[i])
-	end	
-	
-	for i=1,12 -sniperAmmoIterator, 1 do
-		Show(sniperAmmoTable[i])
-	end
-end
-
-function showFlareGun()	
-	Show(AmmoFlareGunTurret)
-end
-
-function showSMG() 
-	for i=1,#smg,1 do
-		Show(smg[i]) 
-	end 
-end 
-previous=nil
-function showT(able)
-	for i=1, table.getn(able), 1 do
-		
-		
-		Show(able[i])
-	end
-end
-function showArmor()
-	
-	for i=1, Stats[eProperty][eAmor], 1 do
-		showT(overArmour[i].arms)
-		Show(BaseArmor[i])
-	end
-	
-	Nr=Stats[eProperty][eStability]
-	
-	if Nr < 3 then
-		for i=1, Stats[eProperty][eAmor], 1 do
-			showT(overArmour[i].leg1)
-			showT(overArmour[i].leg2)
-		end
-	elseif Nr < 4 and Nr > 3 then 
-		for i=1, Stats[eProperty][eAmor], 1 do
-			showT(overArmour[i].leg1)
-			showT(overArmour[i].leg2)
-			showT(overArmour[i].leg3)
-		end
-		
-	elseif Nr < 5 then
-		for i=1, Stats[eProperty][eAmor], 1 do
-			showT(overArmour[i].leg1)
-			showT(overArmour[i].leg2)
-			showT(overArmour[i].leg3)
-			showT(overArmour[i].leg4)
-		end
-		
-	elseif Nr < 6 then
-		Show(fspine03)
-		Show(bpine02)
-		for i=1, Stats[eProperty][eAmor], 1 do
-			showT(overArmour[i].leg1)
-			showT(overArmour[i].leg2)
-			showT(overArmour[i].leg3)
-			showT(overArmour[i].leg4)
-			showT(overArmour[i].leg5)
-		end
-	elseif Nr < 7 then
-		for i=1, Stats[eProperty][eAmor], 1 do
-			showT(overArmour[i].leg1)
-			showT(overArmour[i].leg2)
-			showT(overArmour[i].leg3)
-			showT(overArmour[i].leg4)
-			showT(overArmour[i].leg5)
-			showT(overArmour[i].leg6)
-		end		
-	end
-	
-end
-function showLegs()--The Basic Legs - No Armor
-	local Nr=Stats[eProperty][eStability]
-	
-	--echo(Nr)
-	
-	
-	if Nr > 2 then 
-		Show(fspine04)
-		Show(fspine05)
-		showT(Legg3)
-		
-	end
-	
-	
-	if Nr > 3 then
-		showT(Legg3)
-		showT(Legg4)
-		
-	end
-	
-	if Nr > 4 then
-		Show(fspine03)
-		Show(bpine02)
-		showT(Legg3)
-		showT(Legg4)
-		showT(Legg5)
-	end	
-	
-	if Nr > 5 then
-		showT(Legg3)
-		showT(Legg4)
-		showT(Legg5)
-		showT(Legg6)
-		
-	end
-	showArmor()
-	
-end
---reason to commit
-threadT={}
-function showTime()
-
-	while true do
-		if table.getn(threadT) > 0 then
-			for i=1,table.getn(threadT) do
-				threadT[i]()
-			end
-		threadT={}
-		end
-			Sleep(250)
-		showLegs()
-	end
-end
-
---</ONUPGRADESHOW>
-eWeapnLvl=1
-eWeapnMax=2
-eAimPiece=3
-eShowFunc=4
-eAmmoCost=5
-eStabCost=6
-ePrioLevl=7
-eCoolDown=8
-eRecoilMx=9
-eCurrCool=10
-
---<WEAPONS>
-Weapons={}
---MaschineGun
-eSubMG=1
-Weapons[eSubMG]={} 
-Weapons[eSubMG][eWeapnLvl]=1 				 --WeaponLevel 
-Weapons[eSubMG][eWeapnMax]=3 				 --WeaponMax 
-Weapons[eSubMG][eAimPiece]=smg 
-Weapons[eSubMG][eShowFunc]= function() threadT[#threadT+1]=showSMG  end
-Weapons[eSubMG][eAmmoCost]= 0.1 		 --AmmoCost	 	 
-Weapons[eSubMG][eStabCost]= 0.1 		 --StabilityCost	 
-Weapons[eSubMG][ePrioLevl]= 1 		 --PriorityLevel the bigger the more Priority it Got	 --Priority 0 equals can fire at all times
-
---Sniper
-eSniper=2
-Weapons[eSniper]={} 
-Weapons[eSniper][eWeapnLvl]=0 				 --WeaponLevel 
-Weapons[eSniper][eWeapnMax]=3 				 --WeaponMax
-Weapons[eSniper][eAimPiece]=cSniper 
-Weapons[eSniper][eShowFunc]= function() threadT[#threadT+1]=showSniper end
-Weapons[eSniper][eAmmoCost]= 0.5 		 	--AmmoCost	 
-Weapons[eSniper][eStabCost]= 0.5 		 	--StabilityCost	 
-Weapons[eSniper][ePrioLevl]= 9 		 	--PriorityLevel the bigger the more Priority it Got 
-Weapons[eSniper][eCoolDown]= 8000 		--Downtime 
-Weapons[eSniper][eRecoilMx]= 3 		 	 	--RecoilMax 
-Weapons[eSniper][eCurrCool]= 0
---GrenadeLauncher
-eGLauncher=3
-Weapons[eGLauncher]={}
-Weapons[eGLauncher][eWeapnLvl]=0 				 --WeaponLevel 
-Weapons[eGLauncher][eWeapnMax]=3 				 --WeaponMax
-Weapons[eGLauncher][eAimPiece]=gLauncher
-Weapons[eGLauncher][eShowFunc]= function() threadT[#threadT+1]=showGLauncher end 		 
-Weapons[eGLauncher][eAmmoCost]=1 	--AmmoCost 
-Weapons[eGLauncher][eStabCost]= 0.35 		--StabilityCost	
-Weapons[eGLauncher][ePrioLevl]= 3 		 	--PriorityLevel the bigger the more Priority it Got
-Weapons[eGLauncher][eCoolDown]= 1000 		--Downtime
-Weapons[eGLauncher][eRecoilMx]= 0.35 				--RecoilMax 
---EaterRocket
-eEater=4
-Weapons[eEater]={}
-Weapons[eEater][eWeapnLvl]=0 				 --WeaponLevel 
-Weapons[eEater][eWeapnMax]=3 				 --WeaponMax 
-Weapons[eEater][eAimPiece]=Eater 
-Weapons[eEater][eShowFunc]=function() threadT[#threadT+1]= showEater 	end	 
-Weapons[eEater][eAmmoCost]=1 	 --AmmoCost 
-Weapons[eEater][eStabCost]= 0.25 		 --StabilityCost	 
-Weapons[eEater][ePrioLevl]= 9 		 	 --PriorityLevel the bigger the more Priority it Got
-Weapons[eEater][eCoolDown]= 2000 		 --Downtime
-Weapons[eEater][eRecoilMx]= 0.1 		 	 --RecoilMax	
---SliceGun
-eSlicer=5
-Weapons[eSlicer]={}
-Weapons[eSlicer][eWeapnLvl]=0 					--	WeaponLevel 
-Weapons[eSlicer][eWeapnMax]=3						-- WeaponMax 
-Weapons[eSlicer][eAimPiece]= cFieldScooper[1]					-- CurrentPiece 
-Weapons[eSlicer][eShowFunc]=function() threadT[#threadT+1]=showSliceGun			 end	 
-Weapons[eSlicer][eAmmoCost]= 1					-- AmmoCos
-Weapons[eSlicer][eStabCost]=0.0 				-- StabilityCost
-Weapons[eSlicer][ePrioLevl]= 5 				--PriorityLevel 
-Weapons[eSlicer][eCoolDown]= 6000				-- Downtime
-Weapons[eSlicer][eRecoilMx]= 0.1 		 		 --RecoilMax
-Weapons[eSlicer][eCurrCool]= 0			-- fireReady
-
-
---FlareGun
-eFlareGun=6
-Weapons[eFlareGun]={}
-Weapons[eFlareGun][eWeapnLvl]=0 					--	WeaponLevel 
-Weapons[eFlareGun][eWeapnMax]=3						-- WeaponMax 
-Weapons[eFlareGun][eAimPiece]= FlareGun					-- CurrentAmmo 
-Weapons[eFlareGun][eShowFunc]=function() threadT[#threadT+1]=showFlareGun	 end			 
-Weapons[eFlareGun][eAmmoCost]= 3					-- CurrentAmmo 
-Weapons[eFlareGun][eStabCost]= 0.1					-- Stability 
-Weapons[eFlareGun][ePrioLevl]= 5					-- Priority
-
---ShotGun
-eShotGun=7
-Weapons[eShotGun]={}
-Weapons[eShotGun][eWeapnLvl] = 0 				 --WeaponLevel 
-Weapons[eShotGun][eWeapnMax] = 3 				 --WeaponMax 
-Weapons[eShotGun][eAimPiece] = cMagneto 
-Weapons[eShotGun][eShowFunc] = function() threadT[#threadT+1]=showShotgun 	 end	 
-Weapons[eShotGun][eAmmoCost] = 1 	 			--AmmoCost 
-Weapons[eShotGun][eStabCost] = 0.35 		 --StabilityCost	 
-Weapons[eShotGun][ePrioLevl] = 4 		 	 --PriorityLevel the bigger the more Priority it Got
-Weapons[eShotGun][eCoolDown] = 2000 		 --Downtime
-Weapons[eShotGun][eRecoilMx] = 0.2 		 	 --RecoilMax	
-Weapons[eShotGun][10] = 0 		 			 --ScrapAmmonition 	
-
---<ShotTractorGun>--Markerweapon
-boolTractorWeaponActivated=false
-eTractorGun=8
-Weapons[eTractorGun]={}
-Weapons[eTractorGun][eWeapnLvl]=0 				 --WeaponLevel 
-Weapons[eTractorGun][eWeapnMax]=1 				 --WeaponMax 
-Weapons[eTractorGun][eAimPiece]=cMagneto 
-Weapons[eTractorGun][eShowFunc]=function() threadT[#threadT+1]=showShotgun 	 end	 
-Weapons[eTractorGun][eAmmoCost]= 0.1 	 --AmmoCost 
-Weapons[eTractorGun][eStabCost]= 0.25 		 --StabilityCost	 
-Weapons[eTractorGun][ePrioLevl]= 6 		 	 --PriorityLevel the bigger the more Priority it Got
-Weapons[eTractorGun][eCoolDown]= 2000 		 --Downtime
-Weapons[eTractorGun][eRecoilMx]= 0.2 		 	 --RecoilMax	
---</ShotTractorGun>
-
---TangleGun
-eTangleGun=9
-Weapons[eTangleGun]={}
-Weapons[eTangleGun][eWeapnLvl]=0 				 --WeaponLevel 
-Weapons[eTangleGun][eWeapnMax]=3 				 --WeaponMax 
-Weapons[eTangleGun][eAimPiece]=TangleGun 
-Weapons[eTangleGun][eShowFunc]=function() threadT[#threadT+1]=showTangleGun  end		 
-Weapons[eTangleGun][eAmmoCost]= 0.1 	 --AmmoCost 
-Weapons[eTangleGun][eStabCost]= 0.05 		 --StabilityCost	 
-Weapons[eTangleGun][ePrioLevl]= 3 		 	 --PriorityLevel the bigger the more Priority it Got
-Weapons[eTangleGun][eCoolDown]= 500 		 --Downtime
-Weapons[eTangleGun][eRecoilMx]= 0 		 	 --RecoilMax	
-Weapons[eTangleGun][eCurrCool]= 0 		 	 --eCurrCool	
-
---RazorGrenade
-
-eRazorGrenade=11
-Weapons[eRazorGrenade]={}
-Weapons[eRazorGrenade][eWeapnLvl]=0 				 --WeaponLevel 
-Weapons[eRazorGrenade][eWeapnMax]=3 				 --WeaponMax 
-Weapons[eRazorGrenade][eAimPiece]=You 
-Weapons[eRazorGrenade][eShowFunc]=function() threadT[#threadT+1]=showRazorDroneFactory 	 end	 
-Weapons[eRazorGrenade][eAmmoCost]= 0.1 	 		--AmmoCost 
-Weapons[eRazorGrenade][eStabCost]= 0.05 		 --StabilityCost	 
-Weapons[eRazorGrenade][ePrioLevl]= 3 		 	 --PriorityLevel the bigger the more Priority it Got
-Weapons[eRazorGrenade][eCoolDown]= 700 		 	--Downtime
-Weapons[eRazorGrenade][eRecoilMx]= 0 		 	 --RecoilMax	
-
-
---Anti Air Rockets
-function showARocket()
-	for i=1,Weapons[eAARocket][1], 1 do
-		Show(guidedMissile[i])
-	end
-end
-
-eAARocket=13
-Weapons[eAARocket]={}
-Weapons[eAARocket][eWeapnLvl]=0 				 --WeaponLevel 
-Weapons[eAARocket][eWeapnMax]=3 				 --WeaponMax 
-Weapons[eAARocket][eAimPiece]=guidedMissile 
-Weapons[eAARocket][eShowFunc]=function() threadT[#threadT+1]= showARocket end		 
-Weapons[eAARocket][eAmmoCost]= 0.1 	 --AmmoCost 
-Weapons[eAARocket][eStabCost]= 0.05 		 --StabilityCost	 
-Weapons[eAARocket][ePrioLevl]= 3 		 	 --PriorityLevel the bigger the more Priority it Got
-Weapons[eAARocket][eCoolDown]= 700 		 --Downtime
-Weapons[eAARocket][eRecoilMx]= 0 		 	 --RecoilMax	
-Weapons[eAARocket][eCurrCool]= 0 		 	 --RecoilMax	
-
-
-
-function showGroundRocket()
-	for i=1,Weapons[eGRocket][eWeapnLvl], 1 do
-		Show(unguidedMissile[i])
-	end
-end
-eGRocket=14
--- Ground Rocket 
-Weapons[eGRocket]={}
-Weapons[eGRocket][eWeapnLvl]=0 				 --WeaponLevel 
-Weapons[eGRocket][eWeapnMax]=3 				 --WeaponMax 
-Weapons[eGRocket][eAimPiece]=unguidedMissile 
-Weapons[eGRocket][eShowFunc]=function() threadT[#threadT+1]= showGroundRocket end		 
-Weapons[eGRocket][eAmmoCost]= 0.1 	 --AmmoCost 
-Weapons[eGRocket][eStabCost]= 0.05 		 --StabilityCost	 
-Weapons[eGRocket][ePrioLevl]= 3 		 	 --PriorityLevel the bigger the more Priority it Got
-Weapons[eGRocket][eCoolDown]= 700 		 --Downtime
-Weapons[eGRocket][eRecoilMx]= 0 		 	 --RecoilMax	
-Weapons[eGRocket][eCurrCool] = 0
-
---</WEAPONS>
---<TOOLS>
---EscapePod
---AmmoFactory
---Repairdrone
---AnomalyMincefactory
---Reconisancedronefactory
-
---Sensorics+Radar
---Stealth
---Jam
---
---</TOOLS>
-local currPriority=0
-
-function gotPriority(number)	
-	assert(number)
-	if number >= currPriority then 
-		currPriority=number
-		return true
-	end
-	return false
-end
-
-function releasePriority(number)
-	if currPriority== number then currPriority =0 end
-	--In every other case somebody more powerfull has allready grabed priority
-end
-boolOutOfAmmo=false
-local boolIsActive=true
+local spec=VFS.Include("gamedata/comender.lua")
+local rank={}
+for _,entry in ipairs(spec.list) do rank[entry.key]=entry.start end
 local boolWalking=false
---superportal+magnetic sucker
---local cifireclo2=piece"cifireclo2"
-
---define other pieces
---<SIGNALS>
-
-local SIG_WALK = 1	--signal for the walk animation thread
-local SIG_AIM = 2	
-local SIG_IDLE=4
-local SIG_LEG=8
-local SIG_RESET=16
+local walkSpeed=1
 local SIG_SMG=32
---</SIGNALS>
+local gSniperHeading,gSniperPitch=0,0
+local AmmoFac=piece"AmmoFac"
+local shields={}
+for i=16,28 do shields[#shields+1]=piece("shield"..i) end
 
 function alwaysWatching()
 	local lrand=math.random
@@ -1700,569 +1225,6 @@ function alwaysWatching()
 			Sleep(rest)
 		end
 		
-	end
-	
-end
-
-maxSpeed= COB.MAX_SPEED 
-WACKY_CONVERSION_FACTOR_1=2184.53
-function setSpeedComEnder(percent)
-	limitedpercdent=math.max(0,math.min(percent,100))
-	limitedpercdent= 100/limitedpercdent
-	speed = math.ceil(limitedpercdent*maxSpeed* WACKY_CONVERSION_FACTOR_1)
-	SetUnitValue(COB.MAX_SPEED,speed)
-end
-
-local	x_Turn_Shields={
-	[22]=true,
-	[17]=true,
-	[26]=true,
-	[23]=true,
-	[20]=true,
-	[27]=true,
-	[24]=false,
-	[19]=false,
-	[28]=false,
-	[21]=false,
-	[16]=false,
-	[25]=false
-}
-
-function animateShieldTexture(j,start,showThemAll)
-	for h=1,4 do
-		for j=start,j < NumberOfLegs, 1+showThemAll do
-			if x_Turn_Shields[j+15] then
-				if x_Turn_Shields[j+15]==true then
-					Turn(shieldsToShowWrap[j],x_axis,math.rad(180),0)
-				else
-					Turn(shieldsToShowWrap[j],z_axis,math.rad(180),0)	
-				end
-			end
-		end
-		
-		
-		rest=math.ceil((damage/i)*0.25)
-		Sleep(rest)
-		
-	end	
-	
-end
-
---Function shows Shields if the ComEnder is hit
-function shieldFlicker(degreeInRads,damage)
-	showThemAll=0
-	addx=0
-	
-	if damage > 1000 then showThemAll=1 end
-	
-	if degreeInRads > 180 and degreeInRads < 0 then addx=1 end
-	
-	--if Leg exists, and amourlevel is over 3 then for a short moment flicker the shields
-	for i=1,9,1 do
-		
-		start=addx+1
-		for j=start,j < NumberOfLegs, 1+showThemAll do
-			Show(shieldsToShowWrap[j])
-		end
-		
-		--gif Animation of Texture
-		animateShieldTexture(j,start,showThemAll)
-		
-		for j=1+addx,j < NumberOfLegs, 1+showThemAll do
-			Hide(shieldsToShowWrap[j])
-		end
-		rest=math.ceil(damage/i*2)
-		Sleep(rest)
-		
-	end
-end
-
-shielddegree=0
-shielddamage=0
-
-
-function threadStarter()
-	while true do
-		if boolFlickerThreadStart==true then 
-			StartThread(shieldFlicker,shielddegree,shielddamage) 
-			boolFlickerThreadStart=false 
-		end
-		Sleep(150)
-	end
-end
-
-SIG_RECENTD=256
-function idleReset()
-	boolDoNotIdle=true
-	Signal(SIG_RECENTD)
-	SetSignalMask(SIG_RECENTD)
-	Sleep(15000)
-	boolDoNotIdle=false
-end
-
-function playDamageSound(damage,hp,maxHP)
-
-		volume =	math.max(0.3,(maxHp-hp)/maxHp) --increases with reducing health
-		if math.random(0,1)==1 then
-			spPlaySoundFile("sounds/cComEnder/comanderHit.wav",volume)				
-		else
-			spPlaySoundFile("sounds/cComEnder/comanderHitScratch.wav",volume)	
-		end
-end
-
-function displayShieldDamage(damage) 
-	shielddegree=math.atan2(x,z)
-	shielddamage=damage
-	if Stats[eProperty][eAmor]== Stats[eProperty][eAmorMax]then
-		boolFlickerThreadStart=true
-	end
-end
-
-LazarusLastFrameActive= Spring.GetGameFrame()
-RechargeTimeLazarusDevice= 150
-function jumpJetOnCritical(damage, hp,maxHP)
-	if damage > 5 and LazarusDevice > 0 then
-	if hp-damage <  maxHp * (1/LazarusDevice) and (LazarusLastFrameActive < Spring.GetGameFrame() - RechargeTimeLazarusDevice) then
-		LazarusLastFrameActive = Spring.GetGameFrame()
-		StartThread(jumpJet, baseRange*LazarusDevice)
-	end
-	end
-end
-
-function getTargetPosition()
-    cmds = Spring.GetCommandQueue(unitID, 4)
-    for i = #cmds, 1, -1 do
-        if cmds[i].id and cmds[i].id == CMD.MOVE and cmds[i].params then
-            tx, ty, tz = cmds[i].params[1], cmds[i].params[2], cmds[i].params[3]
-         return tx, ty, tz  
-        end
-    end
-	ox,oy,oz= Spring.GetUnitPosition(unitID)
-	return ox + math.random(-512,512),oy, oz + math.random(-512,512)
-end
-
-
-percentageJumpFunctions ={
-[1]= {st = 0, ed = 15, func = function(percent, maxheight,st,ed) 
-								return	math.sin((math.pi/2)* percent/ed)*maxheight
-							end},
-[2]= {st = 16, ed = 75, func = function(percent, maxheight,st,ed) 
-								return	maxheight + math.cos((math.pi*4)* (percent-st)/(ed-st))*(maxheight*0.15)
-							end},
-[3]= {st = 76, ed = 100, func = function(percent, maxheight,st,ed) 
-								return	math.sin(math.pi/2+ (math.pi/2)* ((percent-st)/(ed-st)))*maxheight
-							end}
-
-}
-
-function getPercentageJumpFunction(percent, maxheight)
-	for i=1,#percentageJumpFunctions do
-	element= percentageJumpFunctions[i]
-		if percent >= element.st and percent <= element.ed then
-			return element.func(percent,maxheight, element.st, elment.ed)
-		end
-	end
-end
-
-
-jumpTime = 7000
-peakJump= 256
-function jumpJet(range)
-oPos = getUnitPositionV(unitID)
-tx,ty,tz= getTargetPosition()
-tPos= Vector:new(tx,ty,tz)
-minHeigth= math.max(Spring.GetGroundHeight(oPos.x,oPos.z), Spring.GetGroundHeight(tx,tz))
-
-
-	Spring.MoveCtrl.Enable(unitID)
-	while (times < jumpTime) do
-		cPos= mix(oPos,tPos, times/jumpTime)
-		cPos.y = minHeigth +getPercentageJumpFunction(times/jumpTime, peakJump)
-		Spring.MoveCtrl.SetUnitPosition(unitID,cPos.x, cPos.y, cPos.z)
-		times = times + 1
-		Sleep(1)
-	end
-	Spring.MoveCtrl.Disable(unitID)
-
-end
-
-function script.HitByWeapon ( x, z, weaponDefID, damage )
-	StartThread(idleReset)
-	hp,maxHP= Spring.GetUnitHealth(unitID)
-	if maxHP and  damage > 40 and math.random(0,6)== 1 then
-		playDamageSound(damage,hp,maxHP)
-	end
-	if maxHP then
-		jumpJetOnCritical(damage,hp,maxHP)
-	end
-	displayShieldDamage(damage)
-	
-	Weapons[eShotGun][10]= 	Weapons[eShotGun][10]+ damage
-	if Weapons[eShotGun][eWeapnLvl] ~= 0 and 	Weapons[eShotGun][10] > 50 then Show(bullets) else Hide(bullets) end
-	
-	return damage
-end
-
-function delayedSound(soundname,delay)
-	Sleep(delay)
-	spPlaySoundFile(soundname,1.0)
-	
-end
-
-function echoDebugInfo()
-	while true do
-	Sleep(5500)
-	Spring.Echo("CommenderAmmo:"..Stats[eProperty][eAmmonition])
-
-	end
-end
-
-function script.Create()
-	
-	teamID = Spring.GetUnitTeam(unitID)
-	if not GG.ComEnders then GG.ComEnders = {} end
-	GG.ComEnders[teamID] = unitID
-	
-	setSpeedComEnder(100- (50/Stats[eProperty][eWalkSpeedLimit])*Stats[eProperty][eWalkSpeed])
-	sd=math.floor(math.random(1,5))
-	strings="sounds/cComEnder/comEnder"..sd..".wav"
-	StartThread(delayedSound,strings,7000)
-	if GG.BoolDebug and GG.BoolDebug == true then
-		Spring.SetUnitExperience(unitID,12)
-		StartThread(echoDebugInfo)
-	end
-	--generatepiecesTableAndArrayCode(unitID)
-	
-	
-	resetT(piecesTable)
-	hideT(piecesTable)
-	
-	showT(basics)
-	for i=1, #allWeaponsPieces do
-		hideT(allWeaponsPieces[i])
-	end
-
-	
-	
-	Spin(bullets,y_axis,math.rad(182),0.5)
-	Spin(bullets,x_axis,math.rad(-220),0.5)
-	StartThread(alwaysWatching)
-	StartThread(StabiliZer)
-	
-	StartThread(walkTheDog)
-	StartThread(updateProgressBar)
-	StartThread(sniperKneeDown)
-	StartThread(threadStarter)
-	StartThread(showTime)
-	StartThread(ammoFacLoop)
-	StartThread(reactorThread)
-	StartThread(idleLoop)
-
-	
-end
-
-
-function script.StopBuilding()
-	SetUnitValue(COB.INBUILDSTANCE, 0)
-end
-boolDoNotIdle=false
-
-function idleLoop()
-	while true do
-		if boolWalking == false then
-			Sleep(10)
-			if boolWalking == false and boolDoNotIdle== false then
-				idle(0.15)
-				Turn(bb05,y_axis,math.rad(0),0.25)
-			end
-			
-		end
-		
-		Sleep(1000)
-	end
-	
-end
-
-Stats[eProperty][eStabilityinternal]= 1.0
-Stats[eProperty][eStabilityRegeneratRate]=0.05
-Stats[eProperty][eStabilityMax]= 6.0 
-
-
---> Energy produced by the comender
-function reactorThread()
-	local cloakCost = UnitDefNames["ccomender"].cloakCost
-	
-	while true do
-		boolUnitCloaked=Spring.GetUnitIsCloaked(unitID)
-		if boolUnitCloaked == false then
-			addValueEnergy= math.ceil(math.abs((cloakCost*1.5)/3 * StealthEffectiveness))
-			Spring.AddUnitResource(unitID,"e",addValueEnergy)
-		end
-		Sleep(1000)
-	end
-end
-
-
-function theActualUpgrade(upgradeType)
-	--echo("ComEnder::",upgradeType)
-	XP=Spring.GetUnitExperience(unitID) 
-	
-	if XP >= 1 then
-		if upgradeType == "SPEED" and Stats[eProperty][eWalkSpeed] <= Stats[eProperty][eWalkSpeedLimit]then
-			Stats[eProperty][eWalkSpeed]=Stats[eProperty][eWalkSpeed]+1
-			setSpeedComEnder(100- (50/Stats[eProperty][eWalkSpeedLimit])*Stats[eProperty][eWalkSpeed])
-			spSetUnitExperience(unitID,XP -1)	
-		end
-		
-		if upgradeType ==	"ARMOR" and 	Stats[eProperty][eAmor] < 	Stats[eProperty][eAmorMax] then
-			Stats[eProperty][eAmor]=Stats[eProperty][eAmor]+1
-			Stats[eProperty][eWalkSpeed]=math.max(Stats[eProperty][eWalkSpeed]-0.5,1)
-			setSpeedComEnder(100- (50/Stats[eProperty][eWalkSpeedLimit])*Stats[eProperty][eWalkSpeed])
-			
-			health, maxHealth, paralyzeDamage, captureProgress, buildProgress=Spring.GetUnitHealth(unitID)
-			ratio=health/maxHealth
-			Spring.SetUnitMaxHealth(unitID,maxHealth*Stats[eProperty][eAmor])
-			Spring.SetUnitHealth(unitID,math.ceil(maxHealth*Stats[eProperty][eAmor]*ratio))		
-			spSetUnitExperience(unitID,XP -1)	
-		end
-		
-		if upgradeType =="STABILITY" and Stats[eProperty][eStability] < Stats[eProperty][eStabilityMax] then
-			echo("STable")
-			Stats[eProperty][eStability]=Stats[eProperty][eStability]+1
-			echo(Stats[eProperty][eStability])
-			Stats[eProperty][eStabilityRegeneratRate]=0.05*Stats[eProperty][eStability]
-			spSetUnitExperience(unitID,XP -1)	
-		end
-		
-		if upgradeType =="AMMO"then
-			Stats[eProperty][eAmmonitionMax]=Stats[eProperty][eAmmonitionMax]+50
-			spSetUnitExperience(unitID,XP -1)	
-		end
-		
-		if upgradeType =="SENSORS" and Stats[eProperty][eSensorRadiusLvl] < Stats[eProperty][eSensorLvlMax] then
-			Stats[eProperty][eSensorRadiusLvl]=		Stats[eProperty][eSensorRadiusLvl]+0.5
-			Spring.SetUnitSensorRadius(unitID,"los",math.ceil(Stats[eProperty][eSensorRadiusLvl]*Stats[eProperty][eSensorRadius]))
-			spSetUnitExperience(unitID,XP -1)
-		end
-		
-		
-		--SMG
-		if upgradeType =="SMG" and Weapons[eSubMG][1] ~= Weapons[eSubMG][2] then
-			--identify Cost
-			Weapons[eSubMG][eWeapnLvl]=math.min(Weapons[eSubMG][eWeapnLvl]+1,Weapons[eSubMG][2])
-			Weapons[eSubMG][eShowFunc](Weapons[eSubMG][eWeapnLvl])
-			spSetUnitExperience(unitID,XP -1)
-		end
-		
-		--GRENADE
-		if upgradeType =="GRENADE" and 	Weapons[eGLauncher][eWeapnLvl] ~= Weapons[eGLauncher][2] then
-			Weapons[eGLauncher][eWeapnLvl]=math.min(Weapons[eGLauncher][eWeapnLvl]+1,Weapons[eGLauncher][2])
-			Weapons[eGLauncher][eShowFunc](Weapons[eGLauncher][eWeapnLvl])
-			spSetUnitExperience(unitID,XP -1)
-		end
-		
-		--SNIPER
-		if upgradeType =="SNIPER" and Weapons[eSniper][eWeapnLvl] ~= Weapons[eSniper][2] then
-			Weapons[eSniper][eWeapnLvl]=math.min(Weapons[eSniper][eWeapnLvl]+1,Weapons[eSniper][2])
-			Weapons[eSniper][eShowFunc](Weapons[eSniper][eWeapnLvl])
-			spSetUnitExperience(unitID,XP -1)
-		end
-		--"SHOTGUN"
-		if upgradeType =="SHOTGUN" and Weapons[eTractorGun][eWeapnLvl] ~= Weapons[eTractorGun][2] then
-			Weapons[eTractorGun][eWeapnLvl]=math.min(Weapons[eTractorGun][eWeapnLvl]+1,Weapons[eTractorGun][2])
-			Weapons[eTractorGun][eShowFunc](Weapons[eTractorGun][eWeapnLvl])
-			spSetUnitExperience(unitID,XP -1)
-		end
-		
-		--"Eater"
-		if upgradeType =="EATER" and Weapons[eEater][eWeapnLvl] ~= Weapons[eEater][2] then
-			Weapons[eEater][eWeapnLvl]=math.min(Weapons[eEater][eWeapnLvl]+1,Weapons[eEater][2])
-			Weapons[eEater][eShowFunc](Weapons[eEater][eWeapnLvl])
-			
-	
-			spSetUnitExperience(unitID,XP -1)
-		end
-		
-		--"FLAREGUN"
-		if upgradeType =="FLARE" and Weapons[eFlareGun][eWeapnLvl] ~= Weapons[eFlareGun][2] then
-			Weapons[eFlareGun][eWeapnLvl]=math.min(Weapons[eFlareGun][eWeapnLvl]+1,Weapons[eFlareGun][2])
-			Weapons[eFlareGun][eShowFunc](Weapons[eFlareGun][eWeapnLvl])
-
-			spSetUnitExperience(unitID,XP -1)
-		end
-		
-		if upgradeType == "SLICER" and Weapons[eSlicer][eWeapnLvl] ~= Weapons[eSlicer][2] then
-			Weapons[eSlicer][eWeapnLvl]=math.min(Weapons[eSlicer][eWeapnLvl]+1,Weapons[eSlicer][2])
-			Weapons[eSlicer][eShowFunc](Weapons[eSlicer][eWeapnLvl])
-			spSetUnitExperience(unitID,XP -1)
-		end		
-		
-		if upgradeType == "RAZOR" and Weapons[eRazorGrenade][eWeapnLvl] ~= Weapons[eRazorGrenade][2] then
-			Weapons[eRazorGrenade][eWeapnLvl]=math.min(Weapons[eRazorGrenade][eWeapnLvl]+1,Weapons[eRazorGrenade][2])
-			Weapons[eRazorGrenade][eShowFunc](Weapons[eRazorGrenade][eWeapnLvl])	
-			spSetUnitExperience(unitID,XP -1)
-		end	
-		
-		if upgradeType == "TANGLE" and Weapons[eTangleGun][eWeapnLvl] ~= Weapons[eTangleGun][2] then
-			Weapons[eTangleGun][eWeapnLvl]=math.min(Weapons[eTangleGun][eWeapnLvl]+1,Weapons[eTangleGun][2])
-			Weapons[eTangleGun][eShowFunc](Weapons[eTangleGun][eWeapnLvl])	
-	
-			spSetUnitExperience(unitID,XP -1)
-		end
-		
-		if upgradeType == "AROCKET" and Weapons[eAARocket][eWeapnLvl] ~= Weapons[eAARocket][2] then
-			Weapons[eAARocket][eWeapnLvl]=math.min(Weapons[eAARocket][eWeapnLvl]+1,Weapons[eAARocket][2])
-			Weapons[eAARocket][eShowFunc](Weapons[eAARocket][eWeapnLvl])	
-	
-			spSetUnitExperience(unitID,XP -1)
-		end
-		
-		if upgradeType == "GROCKET" and Weapons[eGRocket][eWeapnLvl] ~= Weapons[eGRocket][2] then
-			Weapons[eGRocket][eWeapnLvl]=math.min(Weapons[eGRocket][eWeapnLvl]+1,Weapons[eGRocket][2])
-			Weapons[eGRocket][eShowFunc](Weapons[eGRocket][eWeapnLvl])	
-			spSetUnitExperience(unitID,XP -1)
-		end
-		--<Passive Upgrades >
-		if upgradeType == "EJECTPOD" and LazarusDevice ~= LazarusDeviceMax then
-			LazarusDevice=math.min(LazarusDevice+1,LazarusDeviceMax)
-			spSetUnitExperience(unitID,XP -1)
-		end
-		
-		if upgradeType == "AMMOFAC" and AmmoFacEffectiveness ~= AmmoFacEffectivenessMax then
-			AmmoFacEffectiveness=math.min(AmmoFacEffectiveness+1,AmmoFacEffectivenessMax)
-			spSetUnitExperience(unitID,XP -1)
-		end
-		
-		if upgradeType == "RADAR" and RadarEffectiveness ~= RadarEffectivenessMax then
-			RadarEffectiveness=math.min(RadarEffectiveness+1,RadarEffectivenessMax)
-			Spring.SetUnitSensorRadius(unitID,"radar",RadarRadius*RadarEffectiveness)
-			spSetUnitExperience(unitID,XP -1)
-		end
-		
-		if upgradeType == "STEALTH" and StealthEffectiveness ~= StealthEffectivenessMax then
-			StealthEffectiveness=math.min(StealthEffectiveness+1,StealthEffectivenessMax)
-			
-			spSetUnitExperience(unitID,XP -1)
-		end
-		--identify Upgrade Possible
-		
-		
-	end
-	
-end
-
-function fireWeaponCost(typeW)
-	StartThread(idleReset)
-	
-	Stats[eProperty][eStabilityinternal]=Stats[eProperty][eStabilityinternal]-Weapons[typeW][eStabCost] 
-	Stats[eProperty][eAmmonition] =math.max(Stats[eProperty][eAmmonition]-Weapons[typeW][eAmmoCost],0)
-end
-
---UPGRADECONST
-LazarusDevice=0
-LazarusDeviceMax=3
-
-RadarRadius= 250
-RadarEffectivenessMax=5
-RadarEffectiveness=0
-
-StealthEffectiveness=0
-StealthEffectivenessMax=4
-
-AmmoFacEffectivenessMax=5
-AmmoFacEffectiveness=0
-AmmoFac=piece"AmmoFac"
-piecesTable[#piecesTable+1]=AmmoFac
-function ammoFacLoop()
-	
-	while AmmoFacEffectiveness <=0 do
-		
-		Sleep(5000)
-	end
-	
-	Show(AmmoFac)
-	
-	while true do
-		
-		Stats[eProperty][eAmmonition]=math.min(Stats[eProperty][eAmmonition]+AmmoFacEffectiveness/10,Stats[eProperty][eAmmonitionMax])
-		Sleep(1000)
-	end
-	
-end
-
-function topplingOver(stability, boolImpulse,heading)
-	boolCanFire=false
-	--fold to a ball
-	Move(testComEnder3DS,y_axis,-43,39)
-	
-	for i=1, #LegsTable, 1 do
-		val=math.random(-140,-90)
-		Turn(LegsTable[i],x_axis,math.rad(val),math.abs(val)*0.3)
-	end
-	Time=math.ceil(math.abs(Stats[eProperty][eStabilityinternal]*900))
-	if boolImpulse == true then
-		
-		tx,tz=0,0
-		tx,tz=Spring.GetVectorFromHeading(heading)
-		Spring.AddUnitImpulse(unitID,tx*-4,0,tz*-4)
-		Sleep(Time)
-		
-	else
-		TX=math.ceil(Time/7)
-		boolMilWalky=false
-		for i=1, 7, 1 do
-			boolMilWalky= not boolMilWalky
-			boolWalking=boolMilWalky
-			--Shake Back and Forth
-			for i=1, #LegsTable, 1 do
-				val=math.random(-140+i*10,-90+i*10)
-				Turn(LegsTable[i],x_axis,math.rad(val),math.abs(val)*0.3)
-			end
-			Turn(bb05,x_axis,math.rad(i*-8.14),17)
-			WaitForTurn(LegsTable[2],x_axis)
-			WaitForTurn(LegsTable[1],x_axis)
-			
-			for i=1, #LegsTable, 1 do
-				val=math.random(-50+i*10,-30+i*10)
-				Turn(LegsTable[i],x_axis,math.rad(val),35)
-			end
-			
-			
-			
-			Turn(bb05,x_axis,math.rad(i*4),17)
-			WaitForTurn(bb05,x_axis)
-			WaitForTurn(LegsTable[2],x_axis)
-			WaitForTurn(LegsTable[1],x_axis)
-		end
-	end
-	
-	--Aufrappeln 
-	boolWalking=true
-	boolCanFire=true
-	boolCanFallOnce=true
-	totalReset(false,0)
-end
-
-
-boolCanFallOnce=true
-function StabiliZer()
-	while true do
-		--stable
-		if Stats[eProperty][eStabilityinternal] >= 1 then boolCanFire=true end
-		
-		--unstable	
-		if boolCanFallOnce ==true and Stats[eProperty][eStabilityinternal] < 1 and Stats[eProperty][eStabilityinternal] > 0 then 
-			boolCanFallOnce=false
-			StartThread(topplingOver,1-Stats[eProperty][eStabilityinternal],false,spGetUnitHeading(UnitID))	
-		end
-		
-		if boolCanFallOnce ==true and Stats[eProperty][eStabilityinternal] <= 0 then
-			boolCanFallOnce=false
-			StartThread(topplingOver,1-Stats[eProperty][eStabilityinternal],true,spGetUnitHeading(UnitID))	
-		end
-		
-		Stats[eProperty][eStabilityinternal]=math.min(Stats[eProperty][eStabilityinternal]+Stats[eProperty][eStabilityRegeneratRate],Stats[eProperty][eStabilityMax])
-		Sleep(150)
 	end
 	
 end
@@ -2321,7 +1283,7 @@ function walkTheDog()
 	while(true)do 
 		Sleep(70)
 		while boolWalking==true do
-			local lwalkSpeed=Stats[eProperty][eWalkSpeed]
+			local lwalkSpeed=walkSpeed
 			
 			Turn(testComEnder3DS,y_axis,math.rad(0),0.05)
 			--	spPlaySoundFile("sounds/cComEnder/comEnderStep.wav")
@@ -2333,7 +1295,7 @@ function walkTheDog()
 			--<!LEG>
 			Move(LS10,z_axis,0,walkSpeed)
 			Move(LS09,z_axis,0,walkSpeed)
-			lDT(LS10,LS09,15,1.7*lwalkSpeed,0,walkspeed,12)			------------------------------------------
+			lDT(LS10,LS09,15,1.7*lwalkSpeed,0,walkSpeed,12)			------------------------------------------
 			lDT(LSK10,LSK09,-15,1.7*lwalkSpeed,nil,nil,5)			------------------------------------------
 			lDT(LK10,LK09,0,1.7*lwalkSpeed,nil,nil,2)			------------------------------------------
 			lDT(LF3,LF09,0,1.7*lwalkSpeed,nil,nil,0)			------------------------------------------
@@ -2575,8 +1537,8 @@ function walkTheDog()
 		end
 		
 		
-		spPlaySoundFile("sounds/cComEnder/comEnderStep.wav",0.6)
-		spPlaySoundFile("sounds/cComEnder/comEnderStep.wav",0.7)
+		
+		
 		spPlaySoundFile("sounds/cComEnder/comEnderStep.wav",0.9)		
 		llegs_down(false,0)
 		if boolWalking== false then
@@ -2589,54 +1551,6 @@ function walkTheDog()
 			Sleep(50)
 		end
 	end
-	
-end
-
-function script.Killed(recentDamage, maxHealth)
-	
-	if LazarusDevice > 0 then
-		if not 	GG.LazarusDeviceActive then 	GG.LazarusDeviceActive= {} end
-		
-		GG.LazarusDeviceActive[unitID]=LazarusDevice-1
-		x,y,z=Spring.GetUnitPosition(unitID)
-		teamid=Spring.GetUnitTeam(attackerID)
-		gx,gy,gz=Spring.GetTeamStartPosition(teamid)
-		
-		local	 EjectProject={
-			pos = { x, y+max+10, z}, 
-			speed={0,math.random(1,3),0},
-			["end"] = {gx,gy,gz},
-			owner = unitID,
-			team = teamid,	
-			spread={math.random(-5,5),math.random(-5,5),math.random(-5,5)},
-			ttl=1520,
-			maxRange = 3600,
-			gravity = Game.gravity,
-			startAlpha = 1,
-			tracking =true,
-			endAlpha = 1,						
-			model = "lazarusrocket.s3o",
-			cegTag = "cchainlightning"
-		}
-		
-		projID = Spring.SpawnProjectile( WeaponDefNames["lazarusrocket"].id ,EjectProject) 
-		
-		
-	end
-	
-	explodeT(piecesTable,SFX.FALL+SFX.FIRE,math.ceil(math.random(1,3)))
-	
-	createCorpseCUnitGeneric(recentDamage)
-	
-	return 1
-end
-
-function totalReset(boolDelayed,Time)
-	SetSignalMask(SIG_RESET)
-	if boolDelayed==true then Sleep(Time) end
-	Move(testComEnder3DS,y_axis,0,39)
-	resetT(piecesTable,12)
-	
 	
 end
 
@@ -2671,315 +1585,6 @@ function script.StopMoving()
 	boolWalking=false		
 end
 
-x,y,z=Spring.GetUnitPosition(unitID)
---<TEMP>
-function updateProgressBar()
-	local lspGetUnitsInCylinder=Spring.GetUnitsInCylinder
-	local lGetUnitDefID=Spring.GetUnitDefID
-	local lspGetUnitPosition=Spring.GetUnitPosition
-	local lcitadellDefID=UnitDefNames["citadell"].id
-	local lcomendbonkerDefID=UnitDefNames["comendbonker"].id
-	
-	
-	
-	while true do
-		if Stats[eProperty][eAmmonition] <= 0 then
-			boolOutOfAmmo=true
-		else
-			boolOutOfAmmo=false
-		end
-		
-		if Stats[eProperty][eAmmonition] < Stats[eProperty][eAmmonitionMax] then
-			x,y,z=lspGetUnitPosition(unitID)
-			
-			unitsInResupplyCircle=lspGetUnitsInCylinder(x,z, 125)
-			table.remove(unitsInResupplyCircle,unitID)
-			if unitsInResupplyCircle ~= nil then
-				
-				for i=1,#unitsInResupplyCircle,1 do
-					
-					defID=lGetUnitDefID(unitsInResupplyCircle[i])
-					tid= Spring.GetUnitTeam(unitsInResupplyCircle[i])
-					if (defID == lcitadellDefID or defID== lcomendbonkerDefID ) and teamID == tid then 	
-						
-						if defID== lcitadellDefID then
-							Stats[eProperty][eAmmonition]=Stats[eProperty][eAmmonitionMax]
-						else
-							Stats[eProperty][eAmmonition]=Stats[eProperty][eAmmonitionMax]
-							h=Spring.GetUnitHealth(unitID)	
-							Spring.SetUnitHealth(unitID,h+50)
-						end
-						
-						
-					end
-				end
-			end
-		end
-		Spring.SetUnitRulesParam(unitID,"Ammonition",Stats[eProperty][eAmmonition] or 0)
-
-		
-		
-		Sleep(350)
-	end
-	
-end
---<TEMP>
-
--- The copypastated towers of the citadell
---<WEAPON>
-
-function script.AimFromWeapon1() 
-	return glaunch 
-end
-
-function script.QueryWeapon1() 
-	return glaunch
-	
-end
-pitchBlease = 0
-gheadPlus=35
-
-function script.AimWeapon1( heading ,pitch)	
-	if Weapons[eGLauncher][1] ==1 then
-		--echo("CComEnderScript:: Heading:"..math.deg(heading)," Pitch: "..math.deg(pitch))
-		if pitch < pitchBlease then return false end
-		if math.deg(heading) < gheadPlus and math.deg(heading) > gheadPlus*-1 then return false end 
-		
-		if gotPriority(Weapons[eGLauncher][7])==true then
-			Signal(SIG_AIM)
-			SetSignalMask(SIG_AIM)
-			canFire=false
-			
-			Turn(glaunch,y_axis,heading,3)
-			Turn(glaunch, x_axis, math.rad(math.deg(pitch)*-1), 3)
-			WaitForTurn(glaunch,y_axis)
-			WaitForTurn(glaunch,x_axis)	
-			
-			--return canFire
-			
-			releasePriority(Weapons[eGLauncher][7])
-			return boolOutOfAmmo ==false
-		end
-	end
-	return false 
-end
-
-function script.FireWeapon1()
-	fireWeaponCost(eGLauncher)
-	secondShot=secondShot+1
-	if secondShot==2 then
-		StartThread(loader)
-		secondShot=0
-	end
-	Move(gGrenade,z_axis,55,175)
-	WaitForMove(gGrenade,z_axis)
-	Hide(gGrenade)
-	Move(gGrenade,z_axis,-5,0)
-	Show(gGrenade)
-	Move(gGrenade,z_axis,0,0.75)
-	WaitForMove(gGrenade,z_axis)
-	
-	return true
-end
-----------------
-function script.AimFromWeapon2() 
-	return glaunch 
-end
-
-function script.QueryWeapon2() 
-	return glaunch
-end
-
-function script.AimWeapon2( heading ,pitch)	
-	if Weapons[eGLauncher][1]==2 and gotPriority(Weapons[eGLauncher][7])==true then 
-		--echo("CComEnderScript:: Heading:"..math.deg(heading)," Pitch: "..math.deg(pitch))
-		if pitch < pitchBlease then return false end
-		if math.deg(heading) < gheadPlus and math.deg(heading) > gheadPlus*-1 then return false end 
-		
-		
-		Signal(SIG_AIM)
-		SetSignalMask(SIG_AIM)
-		canFire=false
-		
-		-- the unit turns and meanwhile looses priority - resulting in phail 
-		Turn(glaunch,y_axis,heading,3)
-		Turn(glaunch, x_axis, math.rad(math.deg(pitch)*-1), 3)
-		WaitForTurn(glaunch,y_axis)
-		WaitForTurn(glaunch,x_axis)	
-		
-		--return canFire
-		releasePriority(Weapons[eGLauncher][7])	
-		return boolOutOfAmmo ==false
-	else 
-		releasePriority(Weapons[eGLauncher][7])			
-		return false 
-	end
-end
-
-function script.FireWeapon2()	
-	releasePriority(Weapons[eGLauncher][7])
-	fireWeaponCost(eGLauncher)
-	
-	secondShot=secondShot+1
-	if secondShot == 2 then
-		StartThread(loader)
-		secondShot=0
-	end
-	Move(gGrenade,z_axis,55,175)
-	WaitForMove(gGrenade,z_axis)
-	Hide(gGrenade)
-	Move(gGrenade,z_axis,-5,0)
-	Show(gGrenade)
-	Move(gGrenade,z_axis,0,0.75)
-	WaitForMove(gGrenade,z_axis)
-	
-	return true
-end
-----------------
-function script.AimFromWeapon3() 
-	return glaunch 
-end
-
-function script.QueryWeapon3() 
-	return glaunch
-end
-
-function script.AimWeapon3( heading ,pitch)	
-	
-	if Weapons[eGLauncher][1]==3 and gotPriority(Weapons[eGLauncher][7])==true then
-		--echo("CComEnderScript:: Heading:"..math.deg(heading)," Pitch: "..math.deg(pitch))
-		if pitch < pitchBlease then return false end
-		if math.deg(heading) < gheadPlus and math.deg(heading) > gheadPlus*-1 then return false end 
-		
-		
-		
-		
-		Signal(SIG_AIM)
-		SetSignalMask(SIG_AIM)
-		canFire=false
-		
-		
-		
-		
-		Turn(glaunch,y_axis,heading,3)
-		Turn(glaunch, x_axis, math.rad(math.deg(pitch)*-1), 3)
-		WaitForTurn(glaunch,y_axis)
-		WaitForTurn(glaunch,x_axis)	
-		
-		
-		--return canFire
-		releasePriority(Weapons[eGLauncher][7])	
-		return boolOutOfAmmo ==false
-	else 
-		releasePriority(Weapons[eGLauncher][7])	
-		return false 
-	end
-end
-
-loadervar=1
-row=1
-function loader()
-	if loadervar==1 then
-		Move(gr1,y_axis,-3.6,5)
-		Move(gr1,z_axis,-3.3,4.6)
-		WaitForMove(gr1,y_axis)
-		WaitForMove(gr1,z_axis)
-		Hide(gr1)
-		loadervar=loadervar+1
-	elseif loadervar==2 then
-		Move(gr1,y_axis,-3.6*loadervar,5)
-		Move(gr1,z_axis,-3.3*loadervar,4.6)
-		WaitForMove(gr1,y_axis)
-		WaitForMove(gr1,x_axis)
-		Hide(gr2)
-		loadervar=loadervar+1
-	elseif loadervar==3 then
-		Move(gr1,y_axis,-3.6*loadervar,5)
-		Move(gr1,z_axis,-3.3*loadervar,4.6)
-		WaitForMove(gr1,y_axis)
-		WaitForMove(gr1,x_axis)
-		Hide(gr3)
-		loadervar=loadervar+1
-		
-	else
-		Move(gr1,y_axis,-3.6*loadervar,5)
-		Move(gr1,z_axis,-3.3*loadervar,4.6)
-		WaitForMove(gr1,y_axis)
-		WaitForMove(gr1,x_axis)
-		Hide(gr4)
-		loadervar=0
-		if row==1 then
-			row=2
-			Explode(mag1,SFX.FALL+SFX.NO_HEATCLOUD)
-			Hide(mag1)
-			Move(mag2,x_axis,3.7,1.2)
-			WaitForMove(mag2,x_axis)
-			Move(gr1,x_axis,0,0)
-			Move(gr1,z_axis,0,0)
-			Hide(mag2)
-			Show(mag1)
-			Show(gr1)
-			Show(gr2)
-			Show(gr3)
-			Show(gr4)
-		elseif row == 2 then
-			row=3
-			Explode(mag2,SFX.FALL+SFX.NO_HEATCLOUD)
-			Hide(mag1)
-			Move(mag2,x_axis,7.4,1.2)
-			WaitForMove(mag2,x_axis)
-			Move(gr1,x_axis,0,0)
-			Move(gr1,z_axis,0,0)
-			Hide(mag3)
-			Show(mag1)
-			Show(gr1)
-			Show(gr2)
-			Show(gr3)
-			Show(gr4)
-		else
-			Move(mag2,x_axis,0,0)
-			Move(mag1,x_axis,0,0)
-			Move(mag3,x_axis,0,0)
-			Move(gr1,x_axis,0,0)
-			Move(gr1,z_axis,0,0)
-			Show(mag2)
-			Show(mag3)
-			Show(mag1)
-			Show(gr1)
-			Show(gr2)
-			Show(gr3)
-			Show(gr4)
-			row=1
-		end
-		
-		
-		
-	end
-	
-	
-end
-
-secondShot=1
-function script.FireWeapon3()	
-	releasePriority(Weapons[eGLauncher][7])
-	fireWeaponCost(eGLauncher)
-	
-	secondShot=secondShot+1
-	if secondShot==2 then
-		StartThread(loader)
-		secondShot=0
-	end
-	Move(gGrenade,z_axis,55,175)
-	WaitForMove(gGrenade,z_axis)
-	Hide(gGrenade)
-	Move(gGrenade,z_axis,-5,0)
-	Show(gGrenade)
-	Move(gGrenade,z_axis,0,0.75)
-	WaitForMove(gGrenade,z_axis)
-	
-	return true
-end
-
 function idle(speed)
 	Move(center,y_axis,-10,3.6)
 	times=5/3
@@ -3002,169 +1607,6 @@ function idle(speed)
 	Turn(bb05,y_axis,math.rad(math.random(12,22)*rSign*-1),speed)
 	WMove(center,y_axis,0,3.6)
 	WaitForTurns(LS07,LK07,LS08,LK08,ARML,ARMR)
-end
-
---<SNIPER>
-function script.AimFromWeapon4() 
-	return sniper 
-end
-
-function script.QueryWeapon4() 
-	assertNum(sniper)
-	return sniper
-	
-end
-
-function sniperKneeDown()
-	while true do
-		
-		if boolSniperGetIntoPosition==true then
-			echo("JW_COMENDERSCRIPT::GetIntoPosition")
-			Turn(bb05,x_axis,-gSniperPitch,5)
-			Turn(testComEnder3DS,y_axis,gSniperHeading,Stats[eProperty][eWalkSpeed])
-			
-			
-			while (true==Spring.UnitScript.IsInTurn (testComEnder3DS, y_axis)) do
-				echo("JW_COMENDERSCRIPT::Aligning to fire")
-				boolWalking=true
-				Sleep(500)
-			end
-			boolWalking=false
-			legs_down()
-			--setSpeedComEnder(0)
-			boolWalking=false
-			
-			DT(LSK10,LSK09,6,1.7*Stats[eProperty][eWalkSpeed],nil,nil,5)			------------------------------------------
-			DT(LK10,LK09,-130,1.7*Stats[eProperty][eWalkSpeed],nil,nil,2)			------------------------------------------
-			DT(LSK10,LSK09,-82,2.7*Stats[eProperty][eWalkSpeed],nil,nil,1)	
-			DT(LF3,LF09,32,2.7*Stats[eProperty][eWalkSpeed],nil,nil,1)	
-			
-			T(LS11,110,2.7*Stats[eProperty][eWalkSpeed],nil,nil,nil,nil)
-			T(LK11,-90,2.7*Stats[eProperty][eWalkSpeed],nil,nil,nil,nil)
-			T(LSK11,30,1.7*Stats[eProperty][eWalkSpeed],nil,nil,nil,nil)
-			T(LF11,-45,1.7*Stats[eProperty][eWalkSpeed],0,Stats[eProperty][eWalkSpeed],0,Stats[eProperty][eWalkSpeed])
-			
-			T(LS12,110,2.7*Stats[eProperty][eWalkSpeed],nil,nil,nil,nil)
-			T(LK12,-90,2.7*Stats[eProperty][eWalkSpeed],nil,nil,nil,nil)
-			T(LSK12,30,1.7*Stats[eProperty][eWalkSpeed],nil,nil,nil,nil)
-			T(LF12,-45,1.7*Stats[eProperty][eWalkSpeed],0,Stats[eProperty][eWalkSpeed],0,Stats[eProperty][eWalkSpeed])
-			boolWalking=false
-			boolSniperPermit=true
-			while boolSniperPermit== true do
-				Sleep(50)
-			end
-			Turn(testComEnder3DS,y_axis,math.rad(0),0.05)
-			
-			boolSniperGetIntoPosition=false
-		end
-		
-		Sleep(300)
-	end
-end
-
-function countDownSniperTimer()
-	Weapons[eSniper][eCurrCool]=Weapons[eSniper][eCoolDown]/Weapons[eSniper][1]
-	Move(Bolt,z_axis,-40,68)
-	Move(pin,z_axis,-4.3,19)
-	Show(Case)
-	WaitForMove(Bolt,z_axis)
-	Explode(Case,SFX.FALL +SFX.NO_HEATCLOUD)
-	Hide(Case)
-	spPlaySoundFile("sounds/cComEnder/Sniper/comEndSniperEject.wav",0.7)
-	Turn(drum,z_axis,math.rad(sniperAmmoIterator*-13),15)	
-	Move(Bolt,z_axis,0,68)			
-	Sleep(	Weapons[eSniper][eCurrCool])
-	Weapons[eSniper][eCurrCool]=0
-end
-
-boolSniperOnce=false
-boolSniperGetIntoPosition=false
-boolSniperPermit=false
-gSniperHeading=0
-gSniperPitch=0
-
-function script.AimWeapon4( heading ,pitch)
-	gSniperHeading=heading
-	gSniperPitch=pitch
---	echo("CComEnderScript:SniperAiming:1")
-	if Weapons[eSniper][1] > 0 and Weapons[eSniper][eCurrCool] <= 0 and gotPriority(Weapons[eSniper][ePrioLevl])==true then
-		--Sniper Kneel Animation
-		
-		--echo("CComEnderScript:SniperAiming:2")
-		
-		if Weapons[eSniper][1]> 0 then
-			
-			if boolSniperOnce== false then 
-				boolSniperGetIntoPosition=true
-				boolSniperOnce=true
-			end
-			releasePriority(Weapons[eSniper][7])	
-		--	echo("CComEnderScript:SniperAiming:3")
-			return 	boolSniperPermit == true and boolOutOfAmmo ==false
-		end
-	end 
-	--echo("CComEnderScript:SniperAiming:4")
-	return false
-end
-
-function script.FireWeapon4()
-	boolSniperOnce=false
-	boolSniperPermit=false
-	Move(pin,z_axis,3,190)
-	WaitForMove(pin,z_axis)
-	
-	if math.random(0,1)==1 then	spPlaySoundFile("sounds/cComEnder/Sniper/comEndSniper.wav",0.7) else spPlaySoundFile("sounds/cComEnder/Sniper/comEndSniperV2.wav",0.9) end
-	sniperAmmoIterator=((sniperAmmoIterator)%12)+1
-	if sniperAmmoIterator == 11 then 
-		for i=1,#sniperAmmoTable,1 do
-			Show(sniperAmmoTable[i])
-		end
-	end
-	Hide(sniperAmmoTable[sniperAmmoIterator])
-	_,_,_,recoilX,recoilY,recoilZ=spGetUnitPiecePosDir(unitID,sniper)
-	norm=math.sqrt(recoilX^2+recoilY^2+recoilZ^2)
-	
-	recoilX=math.min(math.min(math.abs(recoilX/norm),	Weapons[eSniper][9]*Weapons[eSniper][2]),0)
-	recoilZ=math.min(math.min(math.abs(recoilZ/norm),	Weapons[eSniper][9]*Weapons[eSniper][2]),0)
-	
-	
-	Spring.AddUnitImpulse(unitID,recoilX*-1*	Weapons[eSniper][1],0,recoilZ*-1*	Weapons[eSniper][1],0.7)
-	StartThread(countDownSniperTimer)
-	fireWeaponCost(eSniper)
-	
-	setSpeedComEnder(100- (50/Stats[eProperty][eWalkSpeedLimit])*Stats[eProperty][eWalkSpeed])
-	return true
-end
-
---</SNIPER>
---<SMG>
-smgValue= bb05
-function script.AimFromWeapon5() 
-	SMGflipFlop=(SMGflipFlop+1)%4
-	smgValue = bb05
-	if SMGflipFlop==0 then value = SMG1B03 end
-	if SMGflipFlop==1 then value = SMG1B04 end
-	if SMGflipFlop==2 then value = SMG2B03 end
-	if SMGflipFlop==3 then value = SMG2B04 end
-	return value
-end
-
-SMGflipFlop=1
-
-function script.QueryWeapon5() 
-
-	return smgValue
-
-end
-
-boolCanSMGFire=false
-boolSMGOnlyOnce=false
-
-function smWaitForIt()
-	Time=math.floor(200/Weapons[eSubMG][1]) 
-	Sleep(Time)
-	boolCanSMGFire=true
-	boolSMGOnlyOnce=false
 end
 
 function smgFireAnimation(pitch) --Aproximated Time of Execution: 0.9333 Seconds. TODO: Tailor it so that Animationspeed autoadapts to weapontime
@@ -3208,434 +1650,332 @@ function smgFireAnimation(pitch) --Aproximated Time of Execution: 0.9333 Seconds
 	
 	
 end
-globalHipTurn=0
 
-function script.AimWeapon5( heading ,pitch)	
-	
-	if gotPriority(Weapons[eSubMG][7])==true then
-		
-		if boolSMGOnlyOnce== false then 
-			boolSMGOnlyOnce=true
-			StartThread(smWaitForIt)
-			Signal(SIG_RESET)
-			StartThread(totalReset,true,2500)
-		end
-		
-		--/spinlock
-		if boolCanSMGFire == true then
-			globalHipTurn=heading
-			Turn(bb05, y_axis, heading, 7)
-			WaitForTurn(A32,x_axis)
-			Turn(ARML, x_axis, math.rad(-5), 7)
-			Turn(ARMR, x_axis, math.rad(-5), 7)
-			Turn(A25,x_axis,math.rad(-7),9)
-			Turn(A32,x_axis,math.rad(-7),9)
-			Turn(AS04,x_axis,math.rad(7)-pitch,9)
-			Turn(AS03,x_axis,math.rad(7)-pitch,9)
-			
-			
-			WaitForTurn(bb05,y_axis)
-			WaitForTurn(ARMR,y_axis)
-			WaitForTurn(ARML,y_axis)
-			if boolCanSMGFire==true then 
-				Signal(SIG_SMG)
-			StartThread(smgFireAnimation,pitch) end
-			releasePriority(Weapons[eSubMG][7])
-			return boolCanSMGFire 
-		else
-			return false
-		end
-		releasePriority(Weapons[eSubMG][7])
-	else 
-		return false 
-	end
+-- Equipment and progression. Only this unit script mutates the live suit.
+local hull=UnitDefNames.ccomender
+local baseLos
+local ammo,capacity,stability=100,100,2
+local scrap,jumping,escapeFrame=false,false,0
+local reloads={}
+local function publish(key,value)
+    Spring.SetUnitRulesParam(unitID,key,value,{allied=true})
 end
 
-function script.FireWeapon5()	
-	releasePriority(Weapons[eSubMG][7])
-	fireWeaponCost(eSubMG)
-	
-	boolCanSMGFire=false
-	return true
+local function showParts(parts,n)
+    for i=1,n or #parts do if parts[i] then Show(parts[i]) end end
 end
---</SMG>
---<Eater>
-boolEaterLoaded=true
-EaterflipFlop=0
-SalvoMax=Weapons[eEater][1]
-FiredSalvos=0
-function script.AimFromWeapon6() 
-	return You 
-end
+local fittings={SUBMG=smg,SHOTGUN=cMagneto,GRENADE=gLauncher,SNIPER=cSniper,
+    TANGLE=tangleGunT,SLICER=cFieldScooper,RAZOR=RazorDroneFactory,
+    AROCKET=guidedMissile,GROCKET=unguidedMissile,EATER=Eater,FLARE={AmmoFlareGunTurret},
+    AMMOFAC={AmmoFac}}
 
-
-
-function script.QueryWeapon6() 
-	EaterflipFlop=(EaterflipFlop+1)%(math.max(1,Weapons[eEater][1]))
-	local EaterNumber= Eater[1]
-	if EaterflipFlop==0 then EaterNumber = Eater[1] end
-	if EaterflipFlop==1 then EaterNumber = Eater[2] end
-	if EaterflipFlop==2 then EaterNumber = Eater[3] end
-	return EaterNumber
+local function chassis()
+    walkSpeed=1+0.25*rank.SPEED-0.05*rank.ARMOR
+    SetUnitValue(COB.MAX_SPEED,math.floor(hull.speed*walkSpeed*2184.53))
+    local legs={Legg3,Legg4,Legg5,Legg6}
+    for i=1,rank.STABILITY do showParts(legs[i]) end
+    if rank.STABILITY>0 then Show(fspine04); Show(fspine05) end
+    if rank.STABILITY>2 then Show(fspine03); Show(bpine02) end
+    for i=1,rank.ARMOR do
+        Show(BaseArmor[i])
+        showParts(overArmour[i].arms)
+        for leg=1,2+rank.STABILITY do showParts(overArmour[i]["leg"..leg]) end
+    end
 end
 
-function script.AimWeapon6( heading ,pitch)	
-	
-	if Weapons[eEater][1] > 0 and boolEaterLoaded== true and gotPriority(Weapons[eEater][7])==true then 
-		Spring.Echo("JW_COMENDERSCRIPT::Weapon6 got priority")
-		SalvoMax=Weapons[eEater][1]
-		Turn(Eater[1],x_axis,math.rad(-59),24)
-		WaitForTurn(Eater[1],x_axis)
-		
-		return boolOutOfAmmo ==false
-	end
-	
-	--/spinlock
-	return false 	
+-- A disabled 4,800-range sniper used to stop Fight orders while the
+-- only equipped weapon was a 450-range SMG. Keep pathing in sync too.
+local function setReach()
+    local reach=0
+    for n,entry in ipairs(spec.slots) do
+        local level=rank[entry.key]
+        local enabled=level>0 and (n>3 or level==n)
+        local range=enabled and WeaponDefs[hull.weapons[n].weaponDef].range or 0
+        Spring.SetUnitWeaponState(unitID,n,"range",range)
+        reach=math.max(reach,range)
+    end
+    Spring.SetUnitMaxRange(unitID,reach)
+    publish("jw_reach",reach)
 end
 
-function reloadWeapon6()
-	Turn(Eater[1],x_axis,math.rad(0),7)
-	Sleep(Weapons[eEater][8])
-	FiredSalvos=0
-	SalvoMax=Weapons[eEater][1]
-	boolEaterLoaded=true
+local function apply(key)
+    local level=rank[key]
+    if key=="SPEED" or key=="ARMOR" or key=="STABILITY" then
+        chassis()
+    elseif key=="SENSORS" then
+        Spring.SetUnitSensorRadius(unitID,"los",baseLos+350*level)
+    elseif key=="RADAR" then
+        Spring.SetUnitSensorRadius(unitID,"radar",150+250*level)
+    elseif key=="AMMO" then
+        capacity=100+50*level
+        publish("jw_capacity",capacity)
+    end
+    if level>0 and fittings[key] then
+        local limited=key=="AROCKET" or key=="GROCKET" or key=="EATER"
+        showParts(fittings[key],limited and level or nil)
+        if key=="TANGLE" then Spin(TangleRota,y_axis,-8,2) end
+        if key=="SNIPER" then showParts(sniperAmmoTable) end
+    end
+    local entry=spec.keys[key]
+    if entry.slots and level>0 and key~="GRENADE" then
+        for _,n in ipairs(entry.slots) do
+            Spring.SetUnitWeaponState(unitID,n,"reloadTime",reloads[n]/(1+0.25*(level-1)))
+        end
+    end
+    publish("jw_rank_"..key,level)
 end
 
-function script.FireWeapon6()	
-	FiredSalvos=FiredSalvos+1
-	fireWeaponCost(eEater)
-	
-	if FiredSalvos==SalvoMax then
-		releasePriority(Weapons[eEater][7]) 
-		boolEaterLoaded=false
-	end
-	
-	return true
+function theActualUpgrade(request)
+    local entry=spec.keys[request]
+    local xp=Spring.GetUnitExperience(unitID)
+    if not entry or not xp or xp<1 or rank[entry.key]>=entry.cap then return false end
+    local key=entry.key
+    rank[key]=rank[key]+1
+    apply(key)
+    if entry.slots then setReach() end
+    Spring.SetUnitExperience(unitID,xp-1)
+    return true
 end
 
---</Eater>
---<SHOTGUN>
---DODO
-function script.AimFromWeapon7() 
-	return You
+function restoreSuit(saved)
+    for _,entry in ipairs(spec.list) do
+        rank[entry.key]=saved[entry.key] or entry.start
+        apply(entry.key)
+    end
+    ammo=capacity
+    setReach()
 end
 
-
-function script.QueryWeapon7() 
-	return MagneticSh
+local function maintain()
+    local tick=0
+    while true do
+        tick=tick+1
+        stability=math.min(6,stability+0.05*(1+rank.STABILITY/2))
+        if tick%2==0 and ammo<capacity then
+            local x,_,z=Spring.GetUnitPosition(unitID)
+            for _,other in ipairs(Spring.GetUnitsInCylinder(x,z,125,Spring.GetUnitTeam(unitID))) do
+                local def=Spring.GetUnitDefID(other)
+                if (def==UnitDefNames.citadell.id or def==UnitDefNames.comendbonker.id)
+                    and not Spring.GetUnitIsBeingBuilt(other) then
+                    ammo=capacity
+                    if def==UnitDefNames.comendbonker.id then
+                        local hp,maxhp=Spring.GetUnitHealth(unitID)
+                        Spring.SetUnitHealth(unitID,math.min(maxhp,hp+50))
+                    end
+                    break
+                end
+            end
+        end
+        if tick%6==0 then
+            ammo=math.min(capacity,ammo+rank.AMMOFAC/10)
+            if rank.STEALTH>0 and Spring.GetUnitIsCloaked(unitID) then
+                Spring.AddUnitResource(unitID,"e",rank.STEALTH)
+            end
+        end
+        publish("Ammonition",ammo)
+        publish("jw_stability",stability)
+        publish("jw_scrap",scrap and 1 or 0)
+        Sleep(166)
+    end
 end
 
-function script.AimWeapon7( heading ,pitch)	
-	
-	if Weapons[eShotGun][1]>0 and Weapons[eShotGun][10] > 0 and gotPriority(Weapons[eShotGun][7])==true then
-		releasePriority(Weapons[eShotGun][ePrioLevl])
-		return true
-	else
-		return false
-	end
-end
-function reloadWeapon7()
-	
+function pilotAim(angle)
+    Turn(bb05,y_axis,angle,7)
+    if rank.SNIPER>0 then Turn(sniper,y_axis,angle,4) end
 end
 
-function script.FireWeapon7()	
-	fireWeaponCost(eShotGun)
-	Weapons[eShotGun][10]=0
-	Hide(bullets)
-	return true
+local function escape(gx,gz,jets)
+    local x,y,z=Spring.GetUnitPosition(unitID)
+    if not gx then gx,_,gz=Spring.GetTeamStartPosition(Spring.GetUnitTeam(unitID)) end
+    local dx,dz=gx-x,gz-z
+    local reach=120*rank.EJECTPOD
+    local fraction=math.min(1,reach/math.max(1,math.sqrt(dx*dx+dz*dz)))
+    dx,dz=dx*fraction,dz*fraction
+    local px,pz=x,z
+    local lastX,lastZ=x,z
+    local angle=Spring.GetUnitHeading(unitID)*math.pi/32768
+    local height,v=0,0
+    Spring.MoveCtrl.Enable(unitID)
+    for i=1,60 do
+        local t=math.min(1,i/45)
+        if jets then
+            local c=GG.PilotControl and GG.PilotControl[unitID]
+            if c then
+                angle=angle-c.turn*0.055
+                local step=i<=45 and c.drive*reach/45 or 0
+                px,pz=px+step*math.sin(angle),pz+step*math.cos(angle)
+                px=math.max(1,math.min(Game.mapSizeX-1,px))
+                pz=math.max(1,math.min(Game.mapSizeZ-1,pz))
+            end
+            if c and c.jets and i<=25 then v=math.min(7,v+1.6) else v=v-0.9 end
+            height=math.max(0,height+v)
+        else
+            px,pz=x+t*dx,z+t*dz
+            height=560*t*(1-t)
+        end
+        local ground=Spring.GetGroundHeight(px,pz)
+        if ground>=0 and Spring.TestMoveOrder(hull.id,px,ground,pz,0,0,0,true,true,true) then
+            lastX,lastZ=px,pz
+        end
+        if height<=0 and i>1 then break end
+        Spring.MoveCtrl.SetPosition(unitID,px,ground+height,pz)
+        Sleep(33)
+    end
+    Spring.MoveCtrl.SetPosition(unitID,lastX,Spring.GetGroundHeight(lastX,lastZ),lastZ)
+    Spring.MoveCtrl.Disable(unitID)
+    jumping=false
+    chassis()
 end
 
--- script.BlockShot8= function BlockShot8()
--- return
--- end
---<Weapon Workaround tractor beam>
-function script.AimFromWeapon8() 
-	return You 
+local function startEscape(gx,gz,jets)
+    if jumping or rank.EJECTPOD==0 or Spring.GetGameFrame()<escapeFrame
+        or Spring.GetUnitTransporter(unitID) or Spring.MoveCtrl.IsEnabled(unitID) then return end
+    jumping=true
+    escapeFrame=Spring.GetGameFrame()+900
+    publish("jw_jump_ready",escapeFrame)
+    StartThread(escape,gx,gz,jets)
+end
+function pilotJump(gx,gz,jets)
+    local x,_,z=Spring.GetUnitPosition(unitID)
+    if not jets and (gx-x)^2+(gz-z)^2>(120*rank.EJECTPOD)^2 then return end
+    startEscape(gx,gz,jets)
+end
+local flashing=false
+local function flash()
+    flashing=true
+    showParts(shields)
+    Sleep(180)
+    hideT(shields)
+    flashing=false
+end
+function script.HitByWeapon(x,z,weapon,damage)
+    if damage<=0 then return damage end
+    -- Recoil recalculates maximum health when XP changes. Keep plating
+    -- independent of experience so buying another upgrade cannot erase it.
+    damage=damage/(1+0.25*rank.ARMOR)
+    local hp,maxhp=Spring.GetUnitHealth(unitID)
+    if rank.SHOTGUN>0 then scrap=true; Show(bullets) end
+    if rank.ARMOR==4 and not flashing then StartThread(flash) end
+    if rank.EJECTPOD>0 and not jumping and hp>damage and hp-damage<maxhp*0.25
+       and Spring.GetGameFrame()>=escapeFrame and not Spring.GetUnitTransporter(unitID) then
+        startEscape()
+    end
+    return damage
 end
 
-function script.QueryWeapon8() 
-	return You
+local function standby()
+    Sleep(7000)
+    spPlaySoundFile("sounds/cComEnder/comEnder"..math.random(1,5)..".wav",0.7)
+    while true do
+        if not boolWalking and not (GG.PilotControl and GG.PilotControl[unitID]) and not Spring.GetUnitCurrentCommand(unitID) then idle(0.15) end
+        Sleep(1000)
+    end
+end
+function script.Create()
+    local team=Spring.GetUnitTeam(unitID)
+    GG.ComEnders=GG.ComEnders or {}
+    GG.ComEnders[team]=unitID
+    GG.SuitRanks=GG.SuitRanks or {}
+    GG.SuitRanks[unitID]=rank
+    baseLos=math.max(700,Spring.GetUnitSensorRadius(unitID,"los"))
+    for n=1,14 do reloads[n]=Spring.GetUnitWeaponState(unitID,n,"reloadTime") end
+    resetT(piecesTable)
+    hideT(piecesTable)
+    showParts(basics)
+    for _,parts in ipairs(allWeaponsPieces) do hideT(parts) end
+    Hide(AmmoFac)
+    for i=basicsStart,#basics do Spin(basics[i],x_axis,math.rad(42*(-1)^i),0.01) end
+    for _,entry in ipairs(spec.list) do apply(entry.key) end
+    setReach()
+    StartThread(alwaysWatching)
+    StartThread(walkTheDog)
+    StartThread(maintain)
+    StartThread(standby)
 end
 
-function script.AimWeapon8( heading ,pitch)	
-	return GG.NotifyBlockShot(unitID, 8) 
+function script.StopBuilding() SetUnitValue(COB.INBUILDSTANCE,0) end
+function script.Killed(recentDamage,maxHealth)
+    explodeT(piecesTable,SFX.FALL+SFX.FIRE,math.random(1,3))
+    createCorpseCUnitGeneric(recentDamage)
+    return 1
 end
 
-function reloadWeapon8()
-	
+-- Recoil owns reload timers. Aiming never reserves a shared lock or spends ammo.
+local muzzles={glaunch,glaunch,glaunch,sniper,SMG_EMIT1,Eater[1],MagneticSh,You,
+    AmmoFlareGunTurret,cFieldScooper[1],You,TangleGun,guidedMissile[1],unguidedMissile[1]}
+local rounds={1,1,1,0.5,0.1,1,1,0.1,3,1,0.1,0.1,0.1,0.1}
+local recoil={0.35,0.35,0.35,0.5,0.1,0.25,0.35,0.25,0.1,0,0.05,0.05,0.05,0.05}
+local function ready(n)
+    local rider=GG.PilotControl and GG.PilotControl[unitID]
+    if rider and (not rider.fire or not rider.slots[n]) then return false end
+    local level=rank[spec.slots[n].key]
+    if level==0 or jumping or stability<1 or ammo+1e-6<rounds[n] then return false end
+    if n<=3 then return level==n end
+    if n==7 then return scrap end
+    return true
 end
-
-function script.FireWeapon8()	
-	
-	return true
+local function cycleBolt()
+    Move(pin,z_axis,3,190)
+    Move(Bolt,z_axis,-40,68)
+    WaitForMove(Bolt,z_axis)
+    Show(Case)
+    Explode(Case,SFX.FALL+SFX.NO_HEATCLOUD)
+    Hide(Case)
+    Move(pin,z_axis,0,19)
+    Move(Bolt,z_axis,0,68)
+    Turn(drum,z_axis,math.rad(sniperAmmoIterator*-13),15)
+    sniperAmmoIterator=sniperAmmoIterator%12+1
 end
-
---</SHOTGUN>
---<FlareGun>
-
-function script.AimFromWeapon9() 
-	return   AmmoFlareGunTurret
-
+local function loadGrenade()
+    Move(gGrenade,z_axis,55,175)
+    WaitForMove(gGrenade,z_axis)
+    Hide(gGrenade)
+    Move(gGrenade,z_axis,-5,0)
+    Show(gGrenade)
+    Move(gGrenade,z_axis,0,3)
 end
-
-function script.QueryWeapon9() 
-	return  AmmoFlareGunTurret
-
+local function slice()
+    EmitSfx(muzzles[10],1028)
+    Sleep(1300)
+    EmitSfx(muzzles[10],1029)
 end
-
-boolFlareGunReloadInProgress=false
-function reloadFlareGun()
-	if boolFlareGunReloadInProgress==false then boolFlareGunReloadInProgress=true return end
-	Sleep(7000)
-	if boolOutOfAmmo== false then
-		Weapons[eFlareGun][5]=Weapons[eFlareGun][6]
-	end
-	boolFlareGunReloadInProgress=false
+local function mount(n)
+    local turnPitch=0
+    script["QueryWeapon"..n]=function() return muzzles[n] end
+    script["AimFromWeapon"..n]=function() return n==4 and sniper or You end
+    script["AimWeapon"..n]=function(heading,pitch)
+        if not ready(n) then return false end
+        turnPitch=pitch
+        if n<=3 then
+            Turn(glaunch,y_axis,heading,3)
+            Turn(glaunch,x_axis,-pitch,3)
+        elseif n==4 then
+            gSniperHeading,gSniperPitch=heading,pitch
+            Turn(sniper,y_axis,heading,4)
+            Turn(sniper,x_axis,-pitch,4)
+        elseif n==5 then
+            Turn(bb05,y_axis,heading,7)
+        elseif n==12 then
+            Turn(TangleGun,y_axis,heading,5)
+        end
+        return true
+    end
+    script["BlockShot"..n]=function()
+        if not ready(n) then return true end
+        if n==8 and GG.NotifyBlockShot then return GG.NotifyBlockShot(unitID,n) end
+        return false
+    end
+    script["FireWeapon"..n]=function()
+        ammo=math.max(0,ammo-rounds[n])
+        stability=math.max(0,stability-recoil[n])
+        if n<=3 then StartThread(loadGrenade)
+        elseif n==4 then StartThread(cycleBolt)
+        elseif n==5 then Signal(SIG_SMG); StartThread(smgFireAnimation,turnPitch)
+        elseif n==7 then scrap=false; Hide(bullets)
+        elseif n==8 and GG.TractorShot then GG.TractorShot(unitID)
+        elseif n==10 then StartThread(slice)
+        elseif n==12 then EmitSfx(TangleGun,1031) end
+        return true
+    end
 end
-
--- Weapons[eFlareGun][1]=0 				--	WeaponLevel 
--- Weapons[eFlareGun][2]=3					-- WeaponMax 
--- Weapons[eFlareGun][5]= 3					-- CurrentAmmo 
--- Weapons[eFlareGun][6]= 3					-- CurrentMaxAmmo 
--- Weapons[eFlareGun][7]= 5					-- Priority
-function script.AimWeapon9( heading ,pitch)	
-	if Weapons[eFlareGun][1] > 0 and gotPriority(Weapons[eFlareGun][7])==true then 
-		if Weapons[eFlareGun][5] <= 0 then 
-			return false
-		end
-		return boolOutOfAmmo ==false
-	end
-	
-	return false
-end
-
-function script.FireWeapon9()	
-	fireWeaponCost(eFlareGun)
-	releasePriority(Weapons[eFlareGun][7])
-	Spring.PlaySoundFile("sounds/cComEnder/flare.wav",1.0)
-	if Weapons[eFlareGun][5] <= 0 then 
-		StartThread(reloadFlareGun)
-	end
-	return true
-end
-
---</FlareGun>
-
---<SliceGun>
-function script.AimFromWeapon10() 
-	return You 
-end
-
-
-function script.QueryWeapon10()
-	weaponNumber =  Weapons[eSlicer][eAimPiece]
-	return weaponNumber
-end
-
-boolSliceGunReloadInProgress=false
-function reloadSliceGun()
-	if boolSliceGunReloadInProgress==true then return end
-	if boolSliceGunReloadInProgress==false then boolSliceGunReloadInProgress=true end
-	Weapons[eSlicer][eCurrCool]=math.abs( Weapons[eSlicer][eCoolDown]/Weapons[eSlicer][eWeapnLvl])
-	
-	Sleep(Weapons[eSlicer][eCurrCool])
-	Weapons[eSlicer][eCurrCool]= 0
-	boolSliceGunReloadInProgress=false
-end
-
-function script.AimWeapon10( heading ,pitch)	
-	echo("CComEnderScript::10:1")
-	
-	if Weapons[eSlicer][eCurrCool] > 0 then 
-		echo("CComEnderScript::10:2")	
-		return false
-	end
-	echo("CComEnderScript::10:3")
-	if Weapons[eSlicer][1] > 0 and gotPriority(Weapons[eSlicer][ePrioLevl]) == true then 		
-		echo("CComEnderScript::10:4")
-		releasePriority(Weapons[eSlicer][7])
-		return boolOutOfAmmo == false
-	end	
-	return false
-end
-
-function sliceGunSFX()
-	EmitSfx( Weapons[eSlicer][3],1028)
-	Sleep(1300)
-	EmitSfx(Weapons[eSlicer][3],1029 )
-end
-
-function script.FireWeapon10()	
-	fireWeaponCost(eSlicer)
-	StartThread(reloadSliceGun)
-	StartThread(sliceGunSFX)	
-	return true
-end
-
---</SliceGun>
-
---<RazorGrenade>
-
-function script.AimFromWeapon11() 
-	return You 
-end
-
-function script.QueryWeapon11() 
-	return Weapons[eSlicer][3]
-end
-
-
-function script.AimWeapon11( heading ,pitch)	
-	if Weapons[eRazorGrenade][eWeapnLvl] > 0 and gotPriority(Weapons[eRazorGrenade][7])==true then 
-		return boolOutOfAmmo ==false
-	end	
-	return false	
-end
-
-function script.FireWeapon11()	
-	fireWeaponCost(eRazorGrenade)
-	return true
-end
-
---</RazorGrenade>
---<TangleGun>
-function script.AimFromWeapon12() 
-	return You 
-end
-
-function script.QueryWeapon12() 
-	return Weapons[eTangleGun][eAimPiece]
-end
-
-function reloadTangleGun()
-	Weapons[eTangleGun][eCurrCool]=Weapons[eTangleGun][eCoolDown]
-	StopSpin(TangleRota,y_axis)
-	StopSpin(TangleRota,x_axis)
-	fireWeaponCost(eTangleGun)
-	WTurn(TangleGun,y_axis,math.rad(-15), 5)
-	WTurn(TangleGun,y_axis,math.rad(15), 5)
-	WTurn(TangleGun,y_axis,math.rad(0), 5)
-
-	Sleep(Weapons[eTangleGun][eCurrCool])
-	Spin(TangleRota,y_axis,math.rad(-512),0.5)
-	Spin(TangleRota,x_axis,math.rad(-12),0.5)
-	Weapons[eTangleGun][eCurrCool] = 0
-end
-
-function script.AimWeapon12( heading ,pitch)	
-	if Weapons[eTangleGun][eWeapnLvl] > 0 then
-		diff= math.abs(65533 +globalHipTurn)-math.abs(65533+heading)
-		diff= (diff % 65533)
-		WTurn(TangleGun,y_axis, diff, 5)
-		
-		return Weapons[eTangleGun][eCurrCool] <= 0 and boolOutOfAmmo == false
-	else
-		return false
-	end
-end
-
-TangleCounter=0
-function script.FireWeapon12()	
-	EmitSfx(TangleGun,2031)
-	EmitSfx(TangleGun,2031)
-	EmitSfx(TangleGun,2031)
-	StopSpin(TangleRota,y_axis,0.5)
-	StopSpin(TangleRota,x_axis,0.5)
-	
-	TangleCounter= 	TangleCounter+1
-		
-	if TangleCounter > 3* Weapons[eTangleGun][1] then --tangling ended
-		Weapons[eTangleGun][eCurrCool] = Weapons[eTangleGun][eCoolDown]
-		
-		StartThread(reloadTangleGun)		
-		TangleCounter=0
-	end
-	
-	
-	
-	return true
-end
-
---</TangleGun>
---<AAROCKET>
-
-function script.AimFromWeapon13() 
-	return You 
-end
-
-
-
-function script.QueryWeapon13() 
-	return Weapons[eAARocket][3]
-end
-
-boolAARocketLoaded=true
-function reloadAARockets()
-	Weapons[eAARocket][eCurrCool]=Weapons[eAARocket][eCoolDown]
-	Sleep(	Weapons[eAARocket][eCurrCool]) 
-	Weapons[eAARocket][eCurrCool]=0
-end
-
-function script.AimWeapon13( heading ,pitch)	
-	if Weapons[eAARocket][eWeapnLvl] <= 0 then return false end
-	
-	return 	Weapons[eAARocket][eCurrCool] <= 0 and boolOutOfAmmo == false
-end
-
-
-function script.FireWeapon13()	
-	fireWeaponCost(eTangleGun)
-	StartThread(reloadAARockets)	
-	return true
-end
-
---</AAROCKET>
---<GROCKET>
-
-function script.AimFromWeapon14() 
-	return You 
-end
-
-
-
-function script.QueryWeapon14() 
-	return Weapons[eGRocket][3]
-end
-
-
-function reloadGRockets()
-	Weapons[eGRocket][eCurrCool]=Weapons[eGRocket][eCoolDown]
-	
-	Sleep(	Weapons[eGRocket][eCurrCool]) 
-	Weapons[eGRocket][eCurrCool]=0
-end
-
-function script.AimWeapon14( heading ,pitch)	
-	if Weapons[eGRocket][eWeapnLvl] <= 0 then return false end
-	return Weapons[eGRocket][eCurrCool] <= 0 and boolOutOfAmmo == false
-end
-
-TangleCounter=0
-function script.FireWeapon14()	
-	fireWeaponCost(eGRocket)
-	
-	StartThread(reloadGRockets)
-	
-	return true
-end
-
-
-
---</GROCKET>
-
-
---</WEAPON>
-
-function script.Activate()	
-	return 1
-end
-
-function script.Deactivate()	
-	return 0
-end
+for n=1,14 do mount(n) end

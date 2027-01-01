@@ -18,7 +18,6 @@ local weaponDef = {
 
 		  --physics
 
-		  range                   = 300,
 		  
 		  reloadtime              =6,
 		  range                   = 90,

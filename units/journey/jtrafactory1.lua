@@ -1,7 +1,7 @@
 local unitName = "jtrafactory"
 local unitDef = {
 	name = "Firstborn Unituterus",
-	Description = "gives birth to first tear units.<Unit Factory>",
+	Description = "Grows infantry eggs. Move the nursery to change the hatch site.<Unit Factory>",
 	
 	objectName = "placeholder.s3o",
 	script = "jtransportedfactory1.lua",

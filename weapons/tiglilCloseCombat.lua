@@ -11,7 +11,7 @@ local weaponDef = {
     areaOfEffect = 3,
     --physics
     weaponVelocity = 450,
-    reloadtime = 0,
+    reloadtime = 0.3,
     range = 25,
     sprayAngle = 300,
     tolerance = 8000,

@@ -34,10 +34,30 @@ handr = piece "handr"
 handl = piece "handl"
 ball = piece "ball"
 
-local AMBUSHLOADTIME = 30000
-local AMBUSHTIME = 9000
-local RELOADTIME = 900
-local COOLDOWNTIMER = 0
+include "lib_tiger_ambush.lua"
+local ambush=newTigerAmbush()
+local boolCloaked=false
+local moving=false
+
+local function reveal()
+    ambush:release(Spring.GetGameFrame())
+    if boolCloaked or Spring.GetUnitIsCloaked(unitID) then
+        SetUnitValue(COB.WANT_CLOAK,0)
+        Spring.SetUnitCloak(unitID,false)
+        boolCloaked=false
+    end
+end
+
+local function monitorCloak()
+    while true do
+        boolCloaked=Spring.GetUnitIsCloaked(unitID)
+        local frame=Spring.GetGameFrame()
+        local status=ambush:update(frame,boolCloaked and not moving)
+        Spring.SetUnitRulesParam(unitID,"jw_ambush",status,{allied=true})
+        Sleep(200)
+    end
+end
+
 DECOY_LIFETIME=25000
 Sleeper = 6
 tempsleep = 0
@@ -56,7 +76,7 @@ local SIG_ONTHEMOVE = 64
 local SIG_INCIRCLE = 128
 local SIG_TALKHEAD = 256
 local SIG_GESTE = 512
-local SIG_PEACE = 1024
+
 local SIG_HAIR = 2048
 Heading = 0
 boolANewAttack = true
@@ -7326,7 +7346,7 @@ function script.Create()
     Hide(ball)
     Hide(handr)
     Hide(handl)
-    StartThread(ReloadCountDown)
+    StartThread(monitorCloak)
 end
 
 function script.Killed(recentDamage, maxHealth)
@@ -8115,7 +8135,8 @@ function script.StartMoving()
     Signal(SIG_GESTE)
     Signal(SIG_TALKHEAD)
     Signal(SIG_WALK)
-  	Spring.SetUnitCloak(unitID, false)
+    moving=true
+    reveal()
 
 	if boolBladeWhirlStarted == false then
 		Turn(tigLil,x_axis,math.rad(0),5)
@@ -8129,6 +8150,7 @@ function script.StartMoving()
 end
 
 function script.StopMoving()
+    moving=false
     boolMove = false
 	boolBladeWhirlStarted= false
 	Signal(SIG_WHIR)
@@ -8156,15 +8178,9 @@ function script.QueryWeapon1()
 end
 
 
-function WeaponAmbushMode()
-    if boolAmbushInProgress == true then return true end
-    if RELOADTIME == 0 then
-        return true
-    else
-        return false
-    end
+function script.BlockShot1()
+    return not ambush:ready(Spring.GetGameFrame())
 end
-
 
 --must return true to allow the weapon to shot. return false denies the weapon from shooting
 -- can be used delay the shooting until a "turn turret" animation is completed
@@ -8180,7 +8196,7 @@ function script.AimWeapon1(heading, pitch)
     SetSignalMask(SIG_AIM)
     Heading = heading
     --wait until the weapon is pointed in the right direction
-    boolCanFire = WeaponAmbushMode()
+    local boolCanFire = ambush:ready(Spring.GetGameFrame())
     if boolCanFire == true then
 
         everyHundredTigLils = math.random(0, 25)
@@ -8194,21 +8210,10 @@ function script.AimWeapon1(heading, pitch)
     return boolCanFire
 end
 
-function ReloadCountDown()
-    if boolAmbushInProgress == true then RELOADTIME = 0; return end
-
-    RELOADTIME = COOLDOWNTIMER
-    Sleep(RELOADTIME)
-    RELOADTIME = 0
-end
-
 myDefID = Spring.GetUnitDefID(unitID)
--- called after the weapon has fired
 function script.FireWeapon1()
-
-    if boolAmbushInProgress == false then
-        StartThread(ReloadCountDown)
-    end
+    reveal()
+    ambush:strike(Spring.GetGameFrame())
     AttackCounter = 3000	
 	if boolBladeWhirlStarted == false then
 		StartThread(bladewhirl_thread)
@@ -8222,371 +8227,8 @@ function script.FireWeapon1()
 end
 
 
-boolAmbushCharged = false
-boolAmbushInProgress = false
-boolFiringWeapon = false
-
-function AmbushinProgressThread()
-   -- Spring.Echo("AmbushActivated")
-    boolAmbushInProgress = true
-    Sleep(AMBUSHTIME)
-    boolAmbushInProgress = false
-  --  Spring.Echo("AmbushEnded")
-end
-
-function waitPosition()
-    Signal(SIG_IDLE)
-
-    Move(tigLil, z_axis, -21, 7)
-    Turn(tllegUpR, x_axis, math.rad(21), 2)
-    Turn(tllegUpR, y_axis, math.rad(0), 3)
-    Turn(tllegUpR, z_axis, math.rad(0), 3)
-    Turn(tllegLowR, x_axis, math.rad(12), 4)
-    Turn(tllegLowR, y_axis, math.rad(0), 3)
-    Turn(tllegLowR, z_axis, math.rad(0), 3)
-
-    Turn(tllegUp, x_axis, math.rad(-22), 2)
-    Turn(tllegUp, y_axis, math.rad(0), 3)
-    Turn(tllegUp, z_axis, math.rad(0), 3)
-    Turn(tllegLow, x_axis, math.rad(0), 2)
-    Turn(tllegLow, y_axis, math.rad(0), 3)
-    Turn(tllegLow, z_axis, math.rad(0), 3)
-
-    Turn(tigLil, y_axis, math.rad(-2), 1)
-    Turn(tigLil, z_axis, math.rad(3), 1)
-    WaitForTurn(tigLil, y_axis)
-    Sleep(75)
-
-    WaitForTurn(tigLil, z_axis)
-
-    WaitForTurn(tllegUp, x_axis)
-    WaitForTurn(tllegUp, y_axis)
-    WaitForTurn(tllegUp, z_axis)
-    WaitForTurn(tllegLow, x_axis)
-    WaitForTurn(tllegLow, y_axis)
-    WaitForTurn(tllegLow, z_axis)
-
-    WaitForTurn(tllegUpR, x_axis)
-    WaitForTurn(tllegUpR, y_axis)
-    WaitForTurn(tllegUpR, z_axis)
-    WaitForTurn(tllegLowR, x_axis)
-    WaitForTurn(tllegLowR, y_axis)
-    WaitForTurn(tllegLowR, z_axis)
-
-
-    Turn(tllegUp, x_axis, math.rad(21), 2)
-    Turn(tllegUp, y_axis, math.rad(0), 3)
-    Turn(tllegUp, z_axis, math.rad(0), 3)
-    --Turn(tllegLow,x_axis,math.rad(12),2)
-    Turn(tllegLow, x_axis, math.rad(12), 4)
-    Turn(tllegLow, y_axis, math.rad(0), 3)
-    Turn(tllegLow, z_axis, math.rad(0), 3)
-
-    Turn(tllegUpR, x_axis, math.rad(-22), 2)
-    Turn(tllegUpR, y_axis, math.rad(0), 3)
-    Turn(tllegUpR, z_axis, math.rad(0), 3)
-    Turn(tllegLowR, x_axis, math.rad(0), 2)
-    Turn(tllegLowR, y_axis, math.rad(0), 3)
-    Turn(tllegLowR, z_axis, math.rad(0), 3)
-    Turn(tigLil, y_axis, math.rad(3), 1)
-    Turn(tigLil, z_axis, math.rad(-4), 1)
-    WaitForTurn(tigLil, y_axis)
-
-
-
-    WaitForTurn(tigLil, z_axis)
-
-    WaitForTurn(tllegUp, x_axis)
-    WaitForTurn(tllegUp, y_axis)
-    WaitForTurn(tllegUp, z_axis)
-    WaitForTurn(tllegLow, x_axis)
-    WaitForTurn(tllegLow, y_axis)
-    WaitForTurn(tllegLow, z_axis)
-    Sleep(65)
-    WaitForTurn(tllegUpR, x_axis)
-    WaitForTurn(tllegUpR, y_axis)
-    WaitForTurn(tllegUpR, z_axis)
-    WaitForTurn(tllegLowR, x_axis)
-    WaitForTurn(tllegLowR, y_axis)
-    WaitForTurn(tllegLowR, z_axis)
-    Turn(tllegUpR, x_axis, math.rad(21), 2)
-    Turn(tllegUpR, y_axis, math.rad(0), 3)
-    Turn(tllegUpR, z_axis, math.rad(0), 3)
-    Turn(tllegLowR, x_axis, math.rad(12), 4)
-    Turn(tllegLowR, y_axis, math.rad(0), 3)
-    Turn(tllegLowR, z_axis, math.rad(0), 3)
-
-    Turn(tllegUp, x_axis, math.rad(-22), 2)
-    Turn(tllegUp, y_axis, math.rad(0), 3)
-    Turn(tllegUp, z_axis, math.rad(0), 3)
-    Turn(tllegLow, x_axis, math.rad(0), 2)
-    Turn(tllegLow, y_axis, math.rad(0), 3)
-    Turn(tllegLow, z_axis, math.rad(0), 3)
-
-    Turn(tigLil, y_axis, math.rad(-2), 1)
-    Turn(tigLil, z_axis, math.rad(3), 1)
-    WaitForTurn(tigLil, y_axis)
-    Sleep(75)
-
-    WaitForTurn(tigLil, z_axis)
-
-    WaitForTurn(tllegUp, x_axis)
-    WaitForTurn(tllegUp, y_axis)
-    WaitForTurn(tllegUp, z_axis)
-    WaitForTurn(tllegLow, x_axis)
-    WaitForTurn(tllegLow, y_axis)
-    WaitForTurn(tllegLow, z_axis)
-
-    WaitForTurn(tllegUpR, x_axis)
-    WaitForTurn(tllegUpR, y_axis)
-    WaitForTurn(tllegUpR, z_axis)
-    WaitForTurn(tllegLowR, x_axis)
-    WaitForTurn(tllegLowR, y_axis)
-    WaitForTurn(tllegLowR, z_axis)
-
-
-    Turn(tllegUp, x_axis, math.rad(21), 2)
-    Turn(tllegUp, y_axis, math.rad(0), 3)
-    Turn(tllegUp, z_axis, math.rad(0), 3)
-    --Turn(tllegLow,x_axis,math.rad(12),2)
-    Turn(tllegLow, x_axis, math.rad(12), 4)
-    Turn(tllegLow, y_axis, math.rad(0), 3)
-    Turn(tllegLow, z_axis, math.rad(0), 3)
-
-    Turn(tllegUpR, x_axis, math.rad(-22), 2)
-    Turn(tllegUpR, y_axis, math.rad(0), 3)
-    Turn(tllegUpR, z_axis, math.rad(0), 3)
-    Turn(tllegLowR, x_axis, math.rad(0), 2)
-    Turn(tllegLowR, y_axis, math.rad(0), 3)
-    Turn(tllegLowR, z_axis, math.rad(0), 3)
-    Turn(tigLil, y_axis, math.rad(3), 1)
-    Turn(tigLil, z_axis, math.rad(-4), 1)
-    WaitForTurn(tigLil, y_axis)
-
-
-
-    WaitForTurn(tigLil, z_axis)
-
-    WaitForTurn(tllegUp, x_axis)
-    WaitForTurn(tllegUp, y_axis)
-    WaitForTurn(tllegUp, z_axis)
-    WaitForTurn(tllegLow, x_axis)
-    WaitForTurn(tllegLow, y_axis)
-    WaitForTurn(tllegLow, z_axis)
-    Sleep(65)
-    WaitForTurn(tllegUpR, x_axis)
-    WaitForTurn(tllegUpR, y_axis)
-    WaitForTurn(tllegUpR, z_axis)
-    WaitForTurn(tllegLowR, x_axis)
-    WaitForTurn(tllegLowR, y_axis)
-    WaitForTurn(tllegLowR, z_axis)
-    Turn(tllegUpR, x_axis, math.rad(21), 2)
-    Turn(tllegUpR, y_axis, math.rad(0), 3)
-    Turn(tllegUpR, z_axis, math.rad(0), 3)
-    Turn(tllegLowR, x_axis, math.rad(12), 4)
-    Turn(tllegLowR, y_axis, math.rad(0), 3)
-    Turn(tllegLowR, z_axis, math.rad(0), 3)
-
-    Turn(tllegUp, x_axis, math.rad(-22), 2)
-    Turn(tllegUp, y_axis, math.rad(0), 3)
-    Turn(tllegUp, z_axis, math.rad(0), 3)
-    Turn(tllegLow, x_axis, math.rad(0), 2)
-    Turn(tllegLow, y_axis, math.rad(0), 3)
-    Turn(tllegLow, z_axis, math.rad(0), 3)
-
-    Turn(tigLil, y_axis, math.rad(-2), 1)
-    Turn(tigLil, z_axis, math.rad(3), 1)
-    WaitForTurn(tigLil, y_axis)
-    Sleep(75)
-
-    WaitForTurn(tigLil, z_axis)
-
-    WaitForTurn(tllegUp, x_axis)
-    WaitForTurn(tllegUp, y_axis)
-    WaitForTurn(tllegUp, z_axis)
-    WaitForTurn(tllegLow, x_axis)
-    WaitForTurn(tllegLow, y_axis)
-    WaitForTurn(tllegLow, z_axis)
-
-    WaitForTurn(tllegUpR, x_axis)
-    WaitForTurn(tllegUpR, y_axis)
-    WaitForTurn(tllegUpR, z_axis)
-    WaitForTurn(tllegLowR, x_axis)
-    WaitForTurn(tllegLowR, y_axis)
-    WaitForTurn(tllegLowR, z_axis)
-
-
-    Turn(tllegUp, x_axis, math.rad(21), 2)
-    Turn(tllegUp, y_axis, math.rad(0), 3)
-    Turn(tllegUp, z_axis, math.rad(0), 3)
-    --Turn(tllegLow,x_axis,math.rad(12),2)
-    Turn(tllegLow, x_axis, math.rad(12), 4)
-    Turn(tllegLow, y_axis, math.rad(0), 3)
-    Turn(tllegLow, z_axis, math.rad(0), 3)
-
-    Turn(tllegUpR, x_axis, math.rad(-22), 2)
-    Turn(tllegUpR, y_axis, math.rad(0), 3)
-    Turn(tllegUpR, z_axis, math.rad(0), 3)
-    Turn(tllegLowR, x_axis, math.rad(0), 2)
-    Turn(tllegLowR, y_axis, math.rad(0), 3)
-    Turn(tllegLowR, z_axis, math.rad(0), 3)
-    Turn(tigLil, y_axis, math.rad(3), 1)
-    Turn(tigLil, z_axis, math.rad(-4), 1)
-    WaitForTurn(tigLil, y_axis)
-
-
-
-    WaitForTurn(tigLil, z_axis)
-
-    WaitForTurn(tllegUp, x_axis)
-    WaitForTurn(tllegUp, y_axis)
-    WaitForTurn(tllegUp, z_axis)
-    WaitForTurn(tllegLow, x_axis)
-    WaitForTurn(tllegLow, y_axis)
-    WaitForTurn(tllegLow, z_axis)
-    Sleep(65)
-    WaitForTurn(tllegUpR, x_axis)
-    WaitForTurn(tllegUpR, y_axis)
-    WaitForTurn(tllegUpR, z_axis)
-    WaitForTurn(tllegLowR, x_axis)
-    WaitForTurn(tllegLowR, y_axis)
-    WaitForTurn(tllegLowR, z_axis)
-    WaitForMove(tigLil, z_axis)
-    Move(tigLil, z_axis, -12, 5)
-    Turn(tllegUpR, x_axis, math.rad(21), 2)
-    Turn(tllegUpR, y_axis, math.rad(0), 3)
-    Turn(tllegUpR, z_axis, math.rad(0), 3)
-    Turn(tllegLowR, x_axis, math.rad(12), 4)
-    Turn(tllegLowR, y_axis, math.rad(0), 3)
-    Turn(tllegLowR, z_axis, math.rad(0), 3)
-
-    Turn(tllegUp, x_axis, math.rad(-22), 2)
-    Turn(tllegUp, y_axis, math.rad(0), 3)
-    Turn(tllegUp, z_axis, math.rad(0), 3)
-    Turn(tllegLow, x_axis, math.rad(0), 2)
-    Turn(tllegLow, y_axis, math.rad(0), 3)
-    Turn(tllegLow, z_axis, math.rad(0), 3)
-
-    Turn(tigLil, y_axis, math.rad(-2), 1)
-    Turn(tigLil, z_axis, math.rad(3), 1)
-    WaitForTurn(tigLil, y_axis)
-    Sleep(75)
-
-    WaitForTurn(tigLil, z_axis)
-
-    WaitForTurn(tllegUp, x_axis)
-    WaitForTurn(tllegUp, y_axis)
-    WaitForTurn(tllegUp, z_axis)
-    WaitForTurn(tllegLow, x_axis)
-    WaitForTurn(tllegLow, y_axis)
-    WaitForTurn(tllegLow, z_axis)
-
-    WaitForTurn(tllegUpR, x_axis)
-    WaitForTurn(tllegUpR, y_axis)
-    WaitForTurn(tllegUpR, z_axis)
-    WaitForTurn(tllegLowR, x_axis)
-    WaitForTurn(tllegLowR, y_axis)
-    WaitForTurn(tllegLowR, z_axis)
-
-
-    Turn(tllegUp, x_axis, math.rad(21), 2)
-    Turn(tllegUp, y_axis, math.rad(0), 3)
-    Turn(tllegUp, z_axis, math.rad(0), 3)
-    --Turn(tllegLow,x_axis,math.rad(12),2)
-    Turn(tllegLow, x_axis, math.rad(12), 4)
-    Turn(tllegLow, y_axis, math.rad(0), 3)
-    Turn(tllegLow, z_axis, math.rad(0), 3)
-
-    Turn(tllegUpR, x_axis, math.rad(-22), 2)
-    Turn(tllegUpR, y_axis, math.rad(0), 3)
-    Turn(tllegUpR, z_axis, math.rad(0), 3)
-    Turn(tllegLowR, x_axis, math.rad(0), 2)
-    Turn(tllegLowR, y_axis, math.rad(0), 3)
-    Turn(tllegLowR, z_axis, math.rad(0), 3)
-    Turn(tigLil, y_axis, math.rad(3), 1)
-    Turn(tigLil, z_axis, math.rad(-4), 1)
-    WaitForTurn(tigLil, y_axis)
-end
-
-function AmbushCounterThread()
-  --  Spring.Echo("AmbushPreparing")
-    SetSignalMask(SIG_AMBUSH)
-    Sleep(AMBUSHLOADTIME)
-    boolAmbushCharged = true
-   -- Spring.Echo("AmbushReady")
-end
-
-oldStates = Spring.GetUnitStates(unitID)
-boolCloaked = false
-function cloakCheckAndAmbushLoad()
-    local boolPrevCloaked = false
-
-
-    while true do
-        --check wether the Unit is cloaked
-        boolCloaked = GetUnitValue(COB.CLOAKED)
-        --if first Time true, set unit FireStats to ReturnFire, set to Hold Position, start AmbushCounter --setFirstTime False
-        if boolPrevCloaked == false and boolCloaked == true then
-         --   Spring.Echo("Cloaking")
-            Signal(SIG_AMBUSH)
-            SIGNAL(SIG_IDLE)
-            if boolPeacefull == true then
-                StartThread(AmbushCounterThread)
-						oldStates = Spring.GetUnitStates(unitID)
-                GiveOrderToUnit(unitID, CMD.FIRE_STATE, { 0 }, {})
-                GiveOrderToUnit(unitID, CMD.MOVE_STATE, { 0 }, {})
-                boolPrevCloaked = true
-                WaitPosition()
-            else
-                SetUnitValue(COB.CLOAKED, 1)
-                SetUnitValue(COB.WANT_CLOAK, 0)
-            end
-        end
-
-
-        --if cloaked and boolMove is true, uncloak, reset Fire Status --resetFirstTime
-        if boolCloaked == true and (boolFiringWeapon == true or boolMoving == true) then
-            Spring.Echo("Cloaking abandoned- Ambushing if charged")
-            SetUnitValue(COB.WANT_CLOAK, 0)
-            SetUnitValue(COB.CLOAKED, 0)
-            boolPrevCloaked = false
-			Spring.GiveOrderToUnit(unitID, CMD.FIRE_STATE, {oldStates.firestate}, {}) 
-			Spring.GiveOrderToUnit(unitID, CMD.MOVE_STATE, {oldStates.movestate}, {})
-            Signal(SIG_AMBUSH)
-            if boolAmbushCharged == true then
-                StartThread(AmbushinProgressThread)
-                boolAmbushCharged = false
-            end
-            --fire Ambushmodethread
-        end
-
-        Sleep(250)
-    end
-end
-
-function script.Activate()
-    if boolPeacefull == true then
-        SetUnitValue(COB.WANT_CLOAK, 1)
-		  Spring.GiveOrderToUnit(unitID, CMD.FIRE_STATE, {0}, {}) 
-    end
-    return 1
-end
-
-function script.Deactivate()
-		SetUnitValue(COB.WANT_CLOAK, 0)
-		Spring.GiveOrderToUnit(unitID, CMD.FIRE_STATE, {2}, {}) 
-    return 0
-end
-
-boolPeacefull = true
-function restorePeace()
-    SetSignalMask(SIG_PEACE)
-    Sleep(5000)
-    boolPeacefull = true
-end
-
-function script.HitByWeapon(x, z, weaponDefID, damage)
-    boolPeacefull = false
-    Signal(SIG_PEACE)
-    StartThread(restorePeace)
+function script.HitByWeapon(x,z,weaponDefID,damage)
+    ambush:interrupt(Spring.GetGameFrame())
+    reveal()
+    return damage
 end

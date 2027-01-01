@@ -19,44 +19,7 @@ Kugel01 = piece "Kugel01"
 Kugel02 = piece "Kugel02"
 fireFx = piece "fireFx"
 
-function getDistance(cmd, x, z)
-    val = ((cmd.params[1] - x) ^ 2 + (cmd.params[3] - z) ^ 2) ^ 0.5
-
-    return val
-end
-
-function transferCommands()
-
-    while true do
-        if GG.JFactorys and GG.JFactorys[unitID] and GG.JFactorys[unitID][1] then
-
-            CommandTable = Spring.GetUnitCommands(unitID)
-            first = false
-
-            for _, cmd in pairs(CommandTable) do
-
-                if Spring.ValidUnitID(GG.JFactorys[unitID][1]) == true then
-                    if #CommandTable ~= 0 then
-                        if first == false then
-                            first = true
-                            x, y, z = Spring.GetUnitPosition(unitID)
-                            if cmd.id == CMD.MOVE and getDistance(cmd, x, z) > 160 then
-                                Spring.GiveOrderToUnit(GG.JFactorys[unitID][1], cmd.id, cmd.params, {})
-                            elseif cmd.id == CMD.STOP then
-                                Spring.GiveOrderToUnit(GG.JFactorys[unitID][1], CMD.STOP, {}, {})
-                            end
-                        else
-                            Spring.GiveOrderToUnit(GG.JFactorys[unitID][1], cmd.id, cmd.params, { "shift" })
-                        end
-                    else
-                        Spring.GiveOrderToUnit(GG.JFactorys[unitID][1], CMD.STOP, {}, {})
-                    end
-                end
-            end
-        end
-        Sleep(150)
-    end
-end
+include "lib_carrier_orders.lua"
 
 function script.Create()
 

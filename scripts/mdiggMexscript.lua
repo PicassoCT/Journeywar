@@ -191,25 +191,13 @@ function workInProgress()
     end
 end
 
-local boolreVert = false
-function waitingGame()
-    while (true) do
-        if boolreVert == true and (Spring.ValidUnitID(unitID)) then
-            Sleep(500)
-            if boolreVert == true and (Spring.ValidUnitID(unitID)) then
-                local x, y, z = Spring.GetUnitPosition(unitID)
-                local teamID = Spring.GetUnitTeam(unitID)
-                mexID = Spring.CreateUnit("cmdigg", x, y, z, 0, teamID)
-                health = Spring.GetUnitHealth(unitID)
-                Spring.SetUnitHealth(mexID, health)
-                Spring.DestroyUnit(unitID, false, true)
-            end
-        end
-
-
-
-
-        Sleep(1000)
+include "lib_mine.lua"
+local SIG_PACK=16
+local function pack()
+    SetSignalMask(SIG_PACK)
+    Sleep(500)
+    if not Spring.GetUnitIsActive(unitID) and not changeMineForm("cmdigg") then
+        Spring.GiveOrderToUnit(unitID,CMD.ONOFF,{1},{})
     end
 end
 
@@ -252,19 +240,13 @@ end
 
 
 function script.Activate()
-    boolreVert = false
-
-    --boolUnDeployed=false
-    --boolSafetyFirst=true
+    Signal(SIG_PACK)
     return 1
 end
 
 function script.Deactivate()
-    boolreVert = true
-    --if boolSafetyFirst==true then
-    --boolUnDeployed=true
-    --end
-    --Place Unmorpher here
+    Signal(SIG_PACK)
+    StartThread(pack)
     return 0
 end
 
@@ -286,7 +268,6 @@ function script.Create()
     Hide(mdprojecti)
     StartThread(mining)
     StartThread(makeSoundIfCamisClose)
-    StartThread(waitingGame)
     StartThread(stillAlive)
     StartThread(destroyAllFeatures)
 end

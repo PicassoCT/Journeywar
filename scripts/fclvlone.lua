@@ -184,7 +184,7 @@ myBuildSpeed = orgBuildSpeed
 function delayedUpgrade()
     while true do
         Sleep(1000)
-        id = Spring.GetUnitIsBuilding(unitID)
+        local id = Spring.GetUnitIsBuilding(unitID)
 
 
         if id and Spring.ValidUnitID(id) == true then
@@ -224,16 +224,12 @@ function delayedUpgrade()
 end
 
 function resetUpgradeCmd(factoryID)
-
-    local upgrades = { [GENUPGRADEDEFID] = true, [UPGRADEDEFID] = true }
-    local facCmds = Spring.GetFactoryCommands(factoryID)
-
-    if facCmds then -- nil check
-        local cmd = facCmds[1]
-        Spring.GiveOrderToUnit(factoryID, CMD.REMOVE, { i, cmd.tag }, { "ctrl" })
+    local cmds = Spring.GetFactoryCommands(factoryID,1)
+    local cmd = cmds and cmds[1]
+    if cmd and (cmd.id == -GENUPGRADEDEFID or cmd.id == -UPGRADEDEFID) then
+        Spring.GiveOrderToUnit(factoryID,CMD.REMOVE,{cmd.tag},{})
     end
 end
-
 
 function script.Activate()
 
@@ -306,34 +302,24 @@ function script.StartBuilding(heading, pitch)
         StartThread(sFx, gateitterator)
     end
 end
-allreadyStartedT= {}
-boolCheckOnUnits= false
-
+boolCheckOnUnits = false
 function easeGentlyDown()
-	while true do
-		if boolCheckOnUnits== true then
-			id = Spring.GetUnitIsBuilding(unitID)
-			if not id then echo("Abort 1"); return end
-			if allreadyStartedT[id] then echo("Abort 2"); return end
-			
-			bP =0.0
-			allreadyStartedT[id]= true
-			while id and Spring.GetUnitIsDead(id)==false and bP < 1.0 do
-				health, maxHealth, paralyzeDamage, captureProgress, bP = Spring.GetUnitHealth(id)
-				Sleep(100)
-			end
-			if Spring.ValidUnitID(id)== false or Spring.GetUnitIsDead(id)== true  then echo("Abort 3"); return end
-			
-			px,py,pz= Spring.GetUnitPiecePosDir(unitID, setdownpoint )
-			MoveUnit(id, px,py,pz, 5)
-			boolCheckOnUnits= false 
-		end
-		Sleep(100)
-	end
+    while true do
+        Sleep(100)
+        if boolCheckOnUnits then
+            local child = Spring.GetUnitIsBuilding(unitID)
+            if child then
+                boolCheckOnUnits = false
+                local progress = select(5,Spring.GetUnitHealth(child))
+                while progress and progress<1 and Spring.GetUnitIsBuilding(unitID)==child do
+                    Sleep(100)
+                    progress = select(5,Spring.GetUnitHealth(child))
+                end
+                if progress == 1 and not Spring.GetUnitIsDead(child) then
+                    local x,y,z = Spring.GetUnitPiecePosDir(unitID,setdownpoint)
+                    MoveUnit(child,x,y,z,5)
+                end
+            end
+        end
+    end
 end
-	
-
-
-
-
-

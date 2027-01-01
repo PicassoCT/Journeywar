@@ -1,219 +1,61 @@
---no need to understand this for the beginning.
---this script spawns the start unit from sidedata.lua for each player
-
---------------------------------------------------------------------------------
---------------------------------------------------------------------------------
---
--- file: game_spawn.lua
--- brief: spawns start unit and sets storage levels
--- author: Tobi Vollebregt
---
--- Copyright (C) 2010.
--- Licensed under the terms of the GNU GPL, v2 or later.
---
---------------------------------------------------------------------------------
---------------------------------------------------------------------------------
+-- Based on Tobi Vollebregt's Spawn (GPL v2 or later).
 function gadget:GetInfo()
-    return {
-        name = "Spawn",
-        desc = "spawns start unit and sets storage levels",
-        author = "Tobi Vollebregt",
-        date = "January, 2010",
-        license = "GNU GPL, v2 or later",
-        layer = 0,
-        enabled = true -- loaded by default?
-    }
+    return {name="Spawn", desc="Deploy each team once", layer=0, enabled=true}
 end
+if not gadgetHandler:IsSyncedCode() then return false end
 
---------------------------------------------------------------------------------
---------------------------------------------------------------------------------
-
--- synced only
-if (not gadgetHandler:IsSyncedCode()) then
-    return false
-end
-
---------------------------------------------------------------------------------
---------------------------------------------------------------------------------
-VFS.Include("scripts/lib_UnitScript.lua")
-VFS.Include("scripts/lib_jw.lua")
-local modOptions = Spring.GetModOptions()
-
-function GetAIStartUnit(teamID, leader, isDead, boolIsAI, side, playerInfo)
-
-    aiName = Spring.GetTeamLuaAI(teamID)
-
-    if aiName and aiName == "spawner" then
-        if side == "journeyman" then
-            return "jgeohive"
-        end
-
-        if side == "centrail" then
-            return "gzombspa"
-        end
-
-        return "jgeohive"
+local sides = VFS.Include("gamedata/sidedata.lua")
+local function deploy(team)
+    local _, _, dead, ai, side = Spring.GetTeamInfo(team)
+    if dead then return end
+    local bio = side == "journeyman"
+    local faction = sides[bio and 2 or 1]
+    local bot = ai and Spring.GetTeamLuaAI(team)
+    local nest = bot == "Spawner AI: Exobiotics" or bot == "spawner"
+    local start = nest and faction.startunitspawner or faction.startunit
+    for _, name in ipairs({"citadell","beanstalk","dbeanstalk","mbeanstalk",start}) do
+        if Spring.GetTeamUnitDefCount(team, UnitDefNames[name].id) > 0 then return end
     end
 
-    if aiName and aiName == "wildhorses" and playerInfo and playerInfo[1] and type(playerInfo[1]) == 'table' and playerInfo[1].name then
-        return playerInfo[1].name
+    local x, _, z = Spring.GetTeamStartPosition(team)
+    local function snap(value, size)
+        return math.max(160, math.min(size - 160, 16 * math.floor((value + 8) / 16)))
     end
-
-    if aiName and aiName == "" then
-        if side == "journeyman" then
-            return "beanstalk"
-        else
-            return "citadell"
+    x, z = snap(x, Game.mapSizeX), snap(z, Game.mapSizeZ)
+    local dx, dz = Game.mapSizeX / 2 - x, Game.mapSizeZ / 2 - z
+    local horizontal = math.abs(dx) >= math.abs(dz)
+    local facing = horizontal and (dx > 0 and 1 or 3) or (dz > 0 and 0 or 2)
+    local function place(name, px, pz, altitude)
+        return Spring.CreateUnit(name, px, Spring.GetGroundHeight(px,pz)+(altitude or 0), pz, facing, team)
+    end
+    local base = place(start,x,z)
+    if not base then Spring.Echo("Journeywar deployment failed",team,start); return end
+    if nest then
+        GG.AtLeastOneSpawner = true
+    else
+        if not bio then
+            place("ccittadeldecal",x,z)
+            place("cbuildanimation",x,z)
+        end
+        for offset=-64,64,64 do
+            local px = x + (horizontal and (dx > 0 and 112 or -112) or offset)
+            local pz = z + (horizontal and offset or (dz > 0 and 112 or -112))
+            local helper = place(bio and "jconcaterpillar" or "contrain",px,pz,bio and 0 or 200)
+            if helper then Spring.GiveOrderToUnit(helper,CMD.GUARD,{base},{}) end
         end
     end
-end
-
-local function GetStartUnit(teamID)
-    -- get the team startup info
-
-    local startUnit = ""
-    local AI_Type = "Spawner"
-
-
-
-    --if side is a AI
-
-
-
-    local playerInfo = Spring.GetPlayerList(teamID)
-    local foundAtHorses = false
-    local foundAtSpawner = false
-    local teamID, leader, isDead, boolIsAI, side = Spring.GetTeamInfo(teamID)
-    local sidedata = Spring.GetSideData(side)
-
-    if boolIsAI == true then
-        return GetAIStartUnit(teamID, leader, isDead, boolIsAI, side, playerInfo)
+    for _, res in ipairs({"m","e"}) do
+        local capacity = res=="m" and UnitDefNames[start].metalStorage or UnitDefNames[start].energyStorage
+        Spring.SetTeamResource(team,res.."s",math.max(1500,capacity or 0))
+        if Spring.GetModOptions().jwframes then Spring.Echo("JW_STORAGE",team,res,capacity) end
+        Spring.SetTeamResource(team,res,0)
+        Spring.AddTeamResource(team,res,1500)
     end
-
-    if sidedata and sidedata.startunitspawner then
-        if not GG.AtLeastOneSpawner then GG.AtLeastOneSpawner = true end
-
-        return sidedata.startunitspawner
-    elseif sidedata and sidedata.startunitai then
-        return sidedata.startunitai
-    end
-
-    -- we are human
-
-    if sidedata and sidedata.startunit and sidedata.startunit ~= "" then return sidedata.startunit end
-
-    if side == "journeyman" then return "beanstalk" end
-    if side == "centrail" then return "citadell" end
-    --shitty defaults
-    echo("game_spawn::Found no startunit for team " .. teamID .. " - defaulting to citadell")
-
-    return "citadell"
-end
-
-local function SpawnStartUnit(teamID)
-    local startUnit = GetStartUnit(teamID)
-    if (startUnit and startUnit ~= "") then
-        --Spring.Echo("GameStart::Called for 3 team .."..teamID)
-        -- spawn the specified start unit
-        local x, y, z = Spring.GetTeamStartPosition(teamID)
-        -- snap to 16x16 grid
-        x, z = 16 * math.floor((x + 8) / 16), 16 * math.floor((z + 8) / 16)
-        y = Spring.GetGroundHeight(x, z)
-        -- facing toward map center
-        local facing = math.abs(Game.mapSizeX / 2 - x) > math.abs(Game.mapSizeZ / 2 - z)
-                and ((x > Game.mapSizeX / 2) and "west" or "east")
-                or ((z > Game.mapSizeZ / 2) and "north" or "south")
-        local unitID = Spring.CreateUnit(startUnit, x, y, z, facing, teamID)
-        if startUnit == "citadell" then
-
-            id1 = Spring.CreateUnit("contrain", x + 100, y + 200, z, facing, teamID)
-            id2 = Spring.CreateUnit("contrain", x + 100, y + 200, z + 50, facing, teamID)
-            id3 = Spring.CreateUnit("contrain", x + 100, y + 200, z - 50, facing, teamID)
-            Spring.CreateUnit("ccittadeldecal", x, y, z, 0, teamID)
-            Spring.CreateUnit("cbuildanimation", x, y, z, 0, teamID)
-
-            Spring.GiveOrderToUnit(id1, CMD.GUARD, { unitID }, { "shift" })
-            Spring.GiveOrderToUnit(id2, CMD.GUARD, { unitID }, { "shift" })
-            Spring.GiveOrderToUnit(id3, CMD.GUARD, { unitID }, { "shift" })
-
-
-        else
-
-            id1 = Spring.CreateUnit("jconcaterpillar", x + 100, y, z + 50, facing, teamID)
-            id2 = Spring.CreateUnit("jconcaterpillar", x + 100, y, z, facing, teamID)
-            id3 = Spring.CreateUnit("jconcaterpillar", x + 100, y, z - 50, facing, teamID)
-
-            Spring.GiveOrderToUnit(id1, CMD.GUARD, { unitID }, { "shift" })
-            Spring.GiveOrderToUnit(id2, CMD.GUARD, { unitID }, { "shift" })
-            Spring.GiveOrderToUnit(id3, CMD.GUARD, { unitID }, { "shift" })
-        end
-    end
-
-    -- set start resources, either from mod options or custom team keys
-
-    local m =  1500
-    local e =  1500
-
-    -- using SetTeamResource to get rid of any existing resource without affecting stats
-    -- using AddTeamResource to add starting resource and counting it as income
-    if (m and tonumber(m) ~= 0) then
-        -- remove the pre-existing storage
-        -- must be done after the start unit is spawned,
-        -- otherwise the starting resources are lost!
-        Spring.SetTeamResource(teamID, "ms", tonumber(m))
-        Spring.SetTeamResource(teamID, "m", 0)
-        Spring.AddTeamResource(teamID, "m", tonumber(m))
-    end
-    if (e and tonumber(e) ~= 0) then
-        -- remove the pre-existing storage
-        -- must be done after the start unit is spawned,
-        -- otherwise the starting resources are lost!
-        Spring.SetTeamResource(teamID, "es", tonumber(e))
-        Spring.SetTeamResource(teamID, "e", 0)
-        Spring.AddTeamResource(teamID, "e", tonumber(e))
-    end
-end
-
-function noStartUnitsNeeded(teams)
-if #Spring.GetAllUnits() == 0 then return false end
-
-  for i = 1, #teams do
-		local teamID = teams[i]
-
-        if (teamID ~= gaiaTeamID) then
-				--Get all team Units
-           T= Spring.GetTeamUnitsSorted(teamID)
-				if not T[UnitDefNames["citadell"].id] and not T[UnitDefNames["beanstalk"].id] then 
-					return false
-				end		   
-        end
-  end
-  return true
+    Spring.Echo("JW_DEPLOY",team,start)
 end
 
 function gadget:GameStart()
-	gameConfig= getGameConfig()
-	Spring.Echo("Starting game Journywar Version "..gameConfig.Version)
-
-    --creates a Tech Tree in GG
-    local teams = Spring.GetTeamList()
-
-
-    -- only activate if engine didn't already spawn units (compatibility)
-    if (noStartUnitsNeeded(teams)==true) then
-        return
-    end
-
-    -- spawn start units
-    local gaiaTeamID = Spring.GetGaiaTeamID()
-
-    for i = 1, #teams do
-        local teamID = teams[i]
-        --Spring.Echo("GameStart::Called for team .."..teamID)
-        -- don't spawn a start unit for the Gaia team
-        if (teamID ~= gaiaTeamID) then
-            SpawnStartUnit(teamID)
-        end
+    for _, team in ipairs(Spring.GetTeamList()) do
+        if team ~= Spring.GetGaiaTeamID() then deploy(team) end
     end
 end
-

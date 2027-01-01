@@ -2,7 +2,7 @@ local unitName = "jtree1"
 
 local unitDef = {
 	name = "Rainforrest Tree ",
-	Description = "harvesting Light <Energy>",
+	Description = "Harvests light. Deny consumes the tree and refunds up to 75% of cost.",
 	objectName = "jETree1.s3o",
 	script = "jTree1.lua",
 	buildPic = "jtree1.png",
@@ -57,7 +57,7 @@ local unitDef = {
 	mass = 199,
 	
 	maxSlope = 255,
-	activateWhenBuilt = true,
+	activateWhenBuilt = false,
 	noAutoFire = false,
 	
 	customParams = {},

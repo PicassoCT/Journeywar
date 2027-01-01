@@ -4,7 +4,7 @@ local unitDef = {
 name = "Upgrade Generator",
 Description = "adds additional Build Power <Upgrade>",
 objectName = "emptyObjectIsEmpty.s3o",
-script = "not_implemented_yet.lua",
+script = "upgrade_token.lua",
 buildPic = "genupgrade.png",
 --floater = true,
 --cost

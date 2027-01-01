@@ -16,19 +16,18 @@ The darkness between the stars, is not empty- its a forrest of dark leaves, grow
 
 A life wasted for a way to clever RTS.
 
-SETUP 
-================================================================================================================================
-1. Engine Installing
-You need the Spring-Engine. Get and install it at 
-http://springrts.com/Downloads
+## Journeywar 149.0 for Recoil
 
-2. Clone the Repository into a folder called journeywar.sdd in your Spring_Engine_Path/games/ folder.
+* Fight a Frontier AI or watch CentrAIl and Journeyman play each other.
+* Pilot a ComEnder with **E**. Deploying one puts your last life on the line. The [pilot guide](dev/design/06-pilot-controls.md) covers weapons, movement and cameras.
+* Use a Safarisniper to [haul remains to the Industrial Complex](dev/design/08-salvage.md). Release the cable within 420 map units so the crane can collect them.
+* Watch Striders plant their feet on changing ground and low collision volumes as mining reshapes the battlefield.
 
-3. Release the Meteor, pardon, Launch the Lobby. Enter the Battleroom. 
+### Play from source
 
-4. Configure your game.
-
-5. Enjoy your stay.
+1. Install Recoil and place this version of the repository under `games/Journeywar.sdd` in your engine data directory.
+2. Select **Journeywar 149.0** in your lobby, choose a map and add a Frontier opponent.
+3. For the included local scenarios, follow the [Recoil setup and controls](dev/README.md). These scenarios use Red Comet Remake 1.7.
 
 If you have questions the author and other gamedevs can answer, contact us via IRC in moddev.
 

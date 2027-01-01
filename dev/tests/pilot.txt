@@ -1,0 +1,21 @@
+[GAME]
+{
+ GameType=Journeywar 149.0;
+ MapName=Red Comet Remake 1.7;
+ IsHost=1;
+ MinSpeed=40; MaxSpeed=40;
+ HostIP=127.0.0.1;
+ HostPort=8496;
+ MyPlayerName=Observer;
+ StartPosType=3;
+ NumPlayers=1;
+ NumUsers=3;
+ [PLAYER0] { Name=Observer; Spectator=1; Team=0; }
+ [AI0] { Name=West; ShortName=Frontier; Host=0; Team=0; }
+ [AI1] { Name=East; ShortName=Frontier; Host=0; Team=1; }
+ [TEAM0] { TeamLeader=0; AllyTeam=0; Side=centrail; RGBColor=0.1 0.6 1; StartPosX=1280; StartPosZ=3072; }
+ [TEAM1] { TeamLeader=0; AllyTeam=1; Side=journeyman; RGBColor=1 0.35 0.1; StartPosX=4864; StartPosZ=3072; }
+ [ALLYTEAM0] { NumAllies=0; }
+ [ALLYTEAM1] { NumAllies=0; }
+ [MODOPTIONS] { jwpilot=1; jwframes=21600; }
+}

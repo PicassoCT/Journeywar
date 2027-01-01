@@ -483,26 +483,13 @@ if (gadgetHandler:IsSyncedCode()) then
 
 
     --function validates Unit Table
-    function validateUnitTable(tableToValidate)
-        local spUnitIsDead = Spring.GetUnitIsDead
-        x = table.getn(tableToValidate)
-        for i = 1, x, 1 do
-
-            if spUnitIsDead((tableToValidate[i][1])) == true then
-
-                table.remove(tableToValidate, i)
-                x = x - 1
-                if i ~= 1 then i = i - 1 end
-            end
+    local function validateUnitTable(entries)
+        for i=#entries,1,-1 do
+            local id=entries[i][1]
+            if not Spring.ValidUnitID(id) or Spring.GetUnitIsDead(id) then table.remove(entries,i) end
         end
-        return tableToValidate
     end
 
-    --------------------------------------------------------------------------------
-    --------------------------------------------------------------------------------
-
-
-    local gWaterOffSet = 0 --global WaterOffset
     local UPDATE_FREQUNECY = 4200
     local increaseRate = 0.01 --reSetMe to 0.001
     --------------------------------------------------------------------------------
@@ -570,439 +557,105 @@ if (gadgetHandler:IsSyncedCode()) then
 
     local jdrilltreeDef = UnitDefNames["jdrilltree"].id
     local mdiggmexDef = UnitDefNames["mdiggmex"].id
-    function gadget:UnitDestroyed(Unit, UnitDef, Team)
-        if UnitDef == jdrilltreeDef or UnitDef == mdiggmexDef then
-            if UnitDef == jdrilltreeDef then
-                for i = 1, table.getn(LandLordTable), 1 do
-                    if LandLordTable[i][1] == Unit then
-                        table.remove(LandLordTable, i)
-                        break
-                    end
-                end
-            else
-                x, y, z = Spring.GetUnitPosition(Unit)
-                y = Spring.GetGroundHeight(x, z)
-                if y < 0 then
-                    for i = 1, table.getn(LandLordTable), 1 do
-                        if LandLordTable[i][1] == Unit then
-                            table.remove(LandLordTable, i)
-                            break
-                        end
-                    end
-                end
-            end
+    function gadget:UnitDestroyed(id,def)
+        if def~=jdrilltreeDef and def~=mdiggmexDef then return end
+        for i=#LandLordTable,1,-1 do
+            if LandLordTable[i][1]==id then table.remove(LandLordTable,i); break end
         end
     end
 
-    --Every unit signs up, is checked for its UnitdefId beeing that of a WaterAdder or a WaterSubstractor
-    local cwaterexttractorDefID = UnitDefNames["cwaterextractor"].id
-    local jwatergateDefID = UnitDefNames["jwatergate"].id
-    local jHarbourDefID = UnitDefNames["jharbour"].id
-
-    function gadget:UnitCreated(unitID, unitDefID, unitTeam)
-
-        if unitDefID == cwaterexttractorDefID or unitDefID == jwatergateDefID or unitDefID == jHarbourDefID then
-            --Spring.Echo("JWL_Registrated WaterUnit")
-            hubTable = {}
-            hubTable[1] = unitID
-            hubTable[2] = unitDefID
-            hubTable[3] = unitTeam
-            index = (table.getn(WaterLevelChangingUnitsTable)) + 1
-            WaterLevelChangingUnitsTable[index] = {}
-            WaterLevelChangingUnitsTable[index] = hubTable
-        end
-
-        if unitDefID == UnitDefNames["mdiggmex"].id or unitDefID == UnitDefNames["jdrilltree"].id then
-            --Spring.Echo("JWL_Registrated DigUnit")
-
-            hubTable = {}
-            hubTable[1] = unitID
-            hubTable[2] = unitDefID
-            hubTable[3] = unitTeam
-
-            --determinate start value
-            x, y, z = Spring.GetUnitPosition(unitID)
-            y = Spring.GetGroundHeight(x, z)
-            hubTable[4] = unNeg(y) --the StartHeight Value
-            hubTable[5] = 0.001 --0.001				--scalar stores how much
-            hubTable[6] = math.ceil(x / 8)
-            hubTable[7] = math.ceil(z / 8)
-
-            index = (table.getn(LandLordTable)) + 1
-            LandLordTable[index] = {}
-            LandLordTable[index] = hubTable
-        end
-        --Every Unit who changes the landscape has to recive its own function its not nice, not beautifull, but functional
+    function gadget:UnitFinished(id,def,team)
+        if def~=jdrilltreeDef and def~=mdiggmexDef then return end
+        local x,y,z=Spring.GetUnitPosition(id)
+        LandLordTable[#LandLordTable+1]={id,def,team,y,0.001,math.floor(x/8)+1,math.floor(z/8)+1}
     end
 
-
-    function caselessAmmonition(sizeMattersZ)
-        --All the ugly cases
-
-
-        --first out =1
-
-        local spGetGroundHeight = Spring.GetGroundHeight
-
-        --second
-
-
-
-
-        RetTable = {}
-
-
-        for i = 1, sizeMattersZ, 1 do
-            --startCaseExtra
-            if i == 1 then
-                RetTable[i] = {}
-                RetTable[i] = spGetGroundHeight(2, i)
-            end
-            RetTable[i + 1] = {}
-            RetTable[i + 1] = spGetGroundHeight(16, i * 8)
+    -- Height samples use one-based indices. The last row/column is
+    -- the far map edge. Allocate only when a deformation is requested.
+    local nx,nz=Game.mapSizeX/8,Game.mapSizeZ/8
+    local offset, nextTile = 0,nil
+    local function snapshot()
+        for x=1,nx+1 do
+            local column={}
+            for z=1,nz+1 do column[z]=Spring.GetGroundHeight((x-1)*8,(z-1)*8) end
+            orgTerrainMap[x]=column
         end
-
-
-        return RetTable
+        GroundDeformation=createFutureMap(futureMapSize)
     end
 
-    --Creates the original TerrainTable
-    local MapSizeX = Game.mapSizeX / 8
-    local MapSizeZ = Game.mapSizeZ / 8
-    sizeMattersX = (Game.mapSizeX) / 8
-    sizeMattersZ = (Game.mapSizeZ) / 8
-
-    function forgeFirstTerrainMap() --rewritten
-
-        local spGetGroundHeight = Spring.GetGroundHeight
-
-
-
-        --Spring.Echo(Game.mapSizeX)
-        --Spring.Echo(MapSizeX)
-        --Spring.Echo(Game.mapSizeZ)
-        --Spring.Echo(MapSizeZ)
-
-
-
-        for out = 1, sizeMattersX, 1 do
-            SubTable = {}
-
-
-            for i = 1, sizeMattersZ, 1 do
-                --startCaseExtra
-                if i ~= 1 and out ~= 1 then
-                    SubTable[i + 1] = spGetGroundHeight(out * 8, i * 8)
-                elseif i == 1 and out ~= 1 then
-                    SubTable[1] = spGetGroundHeight(out * 8, 1)
-                    SubTable[2] = spGetGroundHeight(out * 8, 8)
-                elseif out == 1 and i ~= 1 then
-                    SubTable[i + 1] = spGetGroundHeight(1, i * 8)
-                else
-                    SubTable[i] = spGetGroundHeight(1, 1)
-                end
-            end
-
-            if out ~= 1 then
-                orgTerrainMap[out + 1] = SubTable
-            else
-                orgTerrainMap[1] = SubTable
-                orgTerrainMap[2] = caselessAmmonition(sizeMattersZ)
-            end
-        end
-
-
-
-        --Spring.Echo("JWL_------------LANDLORD--------------------------Printing Out orgTerrainMap")
-        --	print2DMap(orgTerrainMap)
-    end
-
-
-
-
-
-    function determinateTileNrZ(tileNr) --rewritten
-        if tileNr > 0 and tileNr < 9 then
-            return 1
-        elseif tileNr > 8 and tileNr < 17 then
-            return 2
-        elseif tileNr > 16 and tileNr < 25 then
-            return 3
-        elseif tileNr > 24 and tileNr < 33 then
-            return 4
-        elseif tileNr > 32 and tileNr < 41 then
-            return 5
-        elseif tileNr > 40 and tileNr < 49 then
-            return 6
-        elseif tileNr > 48 and tileNr < 57 then
-            return 7
-        else
-            return 8
-        end
-    end
-
-    -- function round
-
-    tileSizeX = (MapSizeX) / 8
-    tileSizeZ = (MapSizeZ) / 8
-
-    function throwTantrum(message, value)
-        --Spring.Echo(message.."at: "..value)
-    end
-
-    MapSizeXDiv8 = math.floor(MapSizeX) / 8
-    MapSizeZDiv8 = math.floor(MapSizeZ) / 8
-
-
-
-    function clamp(Value, boolIsX) --rewritten
-
-        --Spring.Echo("JWL_MapSizeXDiv8",MapSizeXDiv8)
-        --Spring.Echo("JWL_MapSizeZDiv8",MapSizeZDiv8)
-        if Value < 0 then return 1 end
-
-        if boolIsX == true then
-            if Value <= MapSizeX then return Value
-            else
-                return MapSizeX
-            end
-        else
-            if Value <= MapSizeZ then return Value
-            else
-                return MapSizeZ
-            end
-        end
-    end
-
-
-    -- subTable[1]=unitID
-    -- subTable[2]=unitDefID
-    -- subTable[3]=unitTeam
-    -- subTable[4]=unNeg(y) 			--the StartHeight Value
-    -- subTable[5]=0.001 				--scalar stores how much
-    -- subTable[6]=x
-    -- subTable[7]=z
-    --This function adds the GroundDeformation Table at the position of the Unit into the
-    function TerraInFormTable()
-        if LandLordTable ~= nil and table.getn(LandLordTable) ~= 0 then
-
-            local ME = {}
-
-            local FMS = futureMapSize
-            local incRate = increaseRate
-            local GetGroundHeight = Spring.GetGroundHeight
-
-            for i = 1, #LandLordTable, 1 do
-                --increment the Percentage
-                LandLordTable[i][5] = LandLordTable[i][5] + incRate
-
-                --determinate coordinates
-
-                startx = LandLordTable[i][6] - FMS / 2
-                endx = startx + FMS
-                startz = LandLordTable[i][7] - FMS / 2
-                endz = startz + FMS
-                --Spring.Echo("JWL_startz",startz)
-                --Spring.Echo("JWL_startx",startx)
-                --Spring.Echo("JWL_Endz",endz)
-                --Spring.Echo("JWL_Endx",endx)
-                --clamp said coordinates
-                oldstartx = startx
-                startx = clamp(startx, true)
-                offsetstartx = math.abs(startx - oldstartx) --the distance
-
-                --oldendx=endx
-                endx = clamp(endx, true)
-
-                --Spring.Echo("JWL_startz",startz)
-                --Spring.Echo("JWL_startx",startx)
-                --Spring.Echo("JWL_Endz",endz)
-                --Spring.Echo("JWL_Endx",endx)
-                --offsetendx=math.abs(oldendx-endx)
-
-                oldstartz = startz
-                startz = clamp(startz, false)
-                offsetstartz = math.abs(startz - oldstartz)
-                --oldendz=endz
-                endz = clamp(endz, false)
-                --offsetendz=math.abs(oldendz-endz)
-
-                --Spring.Echo("JWL_------------LANDLORD--------------------------")
-                --Spring.Echo(FMS)
-                --Spring.Echo("JWL_JWLandLord_startx:",startx.." | endx",endx)
-                --Spring.Echo("JWL_JWLandLord_startz:",startz.." | endz",endz)
-                --Spring.Echo("JWL_JWLandLord_offsetstartx:",offsetstartx.." | offsetstartz",offsetstartz)
-
-                --Spring.Echo("JWL_JWLandLord_TableDance",table.getn(GroundDeformation))
-                --print2DMap(GroundDeformation,56)
-
-
-                --determinate
-                upDown = 1
-
-                if LandLordTable[i][2] == UnitDefNames["mdiggmex"].id then upDown = -1 end
-                --Spring.Echo("UpDown", upDown)
-                --by UnitType
-
-                for z = startz, endz, 1 do
-                    for x = startx, endx, 1 do
-                        --going Up or Down | GroundDeformation/100 *Maxima |
-                        --	value1=((x-startx)+1+offsetstartx)
-                        --	value2=((z-startz)+1+offsetstartz)
-                        --Spring.Echo("JWL_JWLandLord:: Line 586:: Zeile:",value1.. " Spalte:",value2)
-                        -- Zeile:, 3178 Spalte, 1891
-
-                        if orgTerrainMap[x][z] and GroundDeformation[((x - startx) + 1 + offsetstartx)][((z - startz) + 1 + offsetstartz)] ~= 0 then
-
-                            --	if the mining unit is new, equalize the terrain, til 0.15 percent is reached
-                            if LandLordTable[i][5] <= 0.15 then
-                                y = GetGroundHeight(LandLordTable[i][6] * 8, LandLordTable[i][7] * 8)
-
-
-                                orgTerrainMap[x][z] = (((orgTerrainMap[x][z] * 2) + y) / 3) + upDown
-                                --then start to dig down/up
-                            elseif LandLordTable[i][5] > 0.15 and LandLordTable[i][5] < 0.5 then
-                                orgTerrainMap[x][z] = orgTerrainMap[x][z] + (((GroundDeformation[(x - startx + offsetstartx) + 1][(z - startz + offsetstartz) + 1]) / ((0.5 - 0.15) / incRate)) * upDown)
-                            else --finally go into overdrive and dig
-                                orgTerrainMap[x][z] = orgTerrainMap[x][z] + ((upDown * ((GroundDeformation[(x - startx + offsetstartx) + 1][(z - startz + offsetstartz) + 1]) / 100) * extremataGlobal) / (0.5 / incRate))
-                            end
-                        end
-
-                        if orgTerrainMap[x][z] == nil then
-                            Spring.Echo("JWL_JWLandLord orgTerrain undefined at:", x .. " and z:", z)
-                        end
+    local function deform(entry)
+        local cx,cz=entry[6],entry[7]
+        local rising=entry[2]==jdrilltreeDef
+        local center=orgTerrainMap[cx][cz]
+        -- A submerged drill pauses until the flood recedes. Do not mix
+        -- the lowered, rendered surface into the dry terrain every tick.
+        if rising and center+offset<0 then return end
+        local phase=entry[5]+increaseRate
+        entry[5]=phase
+        local sign=rising and 1 or -1
+        local half=futureMapSize/2
+        for x=math.max(1,cx-half),math.min(nx+1,cx+half-1) do
+            local row=GroundDeformation[x-cx+half+1]
+            local column=orgTerrainMap[x]
+            for z=math.max(1,cz-half),math.min(nz+1,cz+half-1) do
+                local weight=row[z-cz+half+1]
+                if weight and weight~=0 then
+                    if phase<=0.15 then
+                        column[z]=(2*column[z]+center)/3+sign
+                    else
+                        local scale=phase<0.5 and increaseRate/0.35 or extremataGlobal*increaseRate/50
+                        column[z]=column[z]+sign*weight*scale
                     end
                 end
             end
-            --Spring.Echo("JWL_-----------/LANDLORD--------------------------")
         end
     end
 
-    function middleMan(valOne, valTwo, weightOne, weightTwo)
-        return valOne * weightOne + valTwo * weightTwo / weigtOne + weightTwo
-    end
-
-    --rewritten
-    LDtileSizeX = (MapSizeX)
-    LDtileSizeZ = (MapSizeZ)
-    function loadDistributor(tileNr, WaterOffset)
-        --1
-        --preparations
-        tileCoordX = tileNr % 8 --from 1 to 64
-        if tileCoordX == 0 then tileCoordX = 8 end
-
-        --tileCoordX=1
-
-        tileCoordZ = determinateTileNrZ(tileNr)
-        --tileCoordZ=1
-        --Spring.Echo("JWL_X-Coord Number"..tileCoordX .."of Tile Nr:"..tileNr)
-        --Spring.Echo("JWL_rounded Number"..tileCoordZ .."of Tile Nr:"..tileNr)
-        --Spring.Echo("JWL_sizeOfOrgTerrainMap",table.getn(orgTerrainMap))
-        --secondstage
-        startVarX = ((tileCoordX - 1) * LDtileSizeX) + 1
-        endVarX = startVarX + LDtileSizeX - 1
-        --endVarX=127
-        startVarZ = ((tileCoordZ - 1) * LDtileSizeZ) + 1
-        endVarZ = startVarZ + LDtileSizeZ - 1
-        --endVarZ=127
-        ------------------------------------ TestEchos---------------------
-        local cceil = math.ceil
-        if (endVarZ >= MapSizeZ * 8) then
-            throwTantrum("Index Out of bounds Exception", endVarZ)
-            endVarZ = MapSizeZ * 8 - 1
-        end
-        if (endVarX >= MapSizeX * 8) then
-            throwTantrum("Index Out of bounds Exception", endVarX)
-            endVarX = MapSizeX * 8 - 1
-        end
-        --Echos the Start And EndVariables
-        --Spring.Echo("StarVarX:"..startVarX .."EndVarX:"..endVarX)
-        --Spring.Echo("StarVarZ:"..startVarZ .."EndVarZ:"..endVarZ)
-        --Testing by spawing a ceg in every square
-        --Effect
-
-        -- pointY=Spring.GetGroundHeight(startVarX,startVarZ)
-        -- teamID = Spring.GetGaiaTeamID ()
-        --		mexID= Spring.CreateUnit("zombie", startVarX, pointY, startVarZ, 0, teamID)
-        --
-        local spSetHeightMapFunc = Spring.SetHeightMapFunc
-        ------------------------------------ /TestEchos---------------------
-        -- the actuall loop
-
-
-        spSetHeightMapFunc(function()
-            local spSetHeightMap = Spring.SetHeightMap
-            local wOffset = WaterOffset
-            --1, 127
-            for z = startVarZ, endVarZ, 8 do
-                boolPulledOff = false
-                for x = startVarX, endVarX, 8 do --changed to 8 as the wizzard zwzsg said i should ;)
-                    --
-                    --Spring.Echo("all TheVars:x:",x.."| z:",z)
-                    --Spring.Echo("Table:",table.getn(orgTerrainMap[cceil(x/8)]))
-                    --
-                    if not orgTerrainMap[cceil(x / 8)] or not orgTerrainMap[cceil(x / 8)][cceil(z / 8)] then
-						--Spring.Echo("JW::LANDLORD:: No orgTerrainMap @" .. cceil(x / 8) .. " / " .. cceil(z / 8))
-                        --Spring.Echo(endVarZ)
-                        --Spring.Echo(endVarX)
-                        --Spring.Echo("JWL_orgTerrainMapUndefied at x",cceil(x/8).." and z: ",cceil(z/8))
-                    end
-
-                    if orgTerrainMap[cceil(x / 8)] and orgTerrainMap[cceil(x / 8)][cceil(z / 8)] then
-                        spSetHeightMap(x, z, orgTerrainMap[cceil(x / 8)][cceil(z / 8)] + wOffset)
-                        boolPulledOff = true
-                    end
-                    --Spring.Echo("JWL_LandLord::LoadDistributor: X ",(cceil(x/8)).." | Z ",(cceil(z/8)))
-                end
-                --Spring.Echo("Stripe Terraformed Succesfull:",boolPulledOff)
+    local function publish(tile)
+        local tx,tz=tile%8,math.floor(tile/8)
+        local x0,x1=math.floor(nx*tx/8),math.floor(nx*(tx+1)/8)-1
+        local z0,z1=math.floor(nz*tz/8),math.floor(nz*(tz+1)/8)-1
+        if tx==7 then x1=nx end
+        if tz==7 then z1=nz end
+        Spring.SetHeightMapFunc(function()
+            local set=Spring.SetHeightMap
+            for x=x0,x1 do
+                local column=orgTerrainMap[x+1]
+                for z=z0,z1 do set(x*8,z*8,column[z+1]+offset) end
             end
         end)
     end
 
-
-    local boolForceUpdateFlag = false
-    local WaterOffsetMain = 0
-    local boolOneAndOnly = true
+    local pending=false
     function gadget:GameFrame(f)
-
-        --Check wether this one Enforces a Update or not
-        if f % 15 == 0 and GG.boolForceLandLordUpdate == true then
-            GG.boolForceLandLordUpdate = false
-            boolForceUpdateFlag = true
+        if f%UPDATE_FREQUNECY==0 or (f%15==0 and GG.boolForceLandLordUpdate) then
+            pending=true
+            GG.boolForceLandLordUpdate=false
         end
-
-
-        if f % UPDATE_FREQUNECY == 0 or boolForceUpdateFlag == true or boolOneAndOnly == true then
-            boolForceUpdateFlag = false
-            --update the MapExtremas
-            updateMaxima()
-            if boolOneAndOnly == true then
-                boolOneAndOnly = false
-
-                forgeFirstTerrainMap()
-
-                GroundDeformation = createFutureMap(futureMapSize)
-            end
-            --add the Dynamic Deformations
-            insertDynamicDeformationMaps()
-
-            --validate the units
+        if pending and not nextTile then
+            pending=false
             validateUnitTable(LandLordTable)
-            --increment the depletion Percentage
-            --applyChanges to Map
-
-            TerraInFormTable()
-
-            WaterOffsetMain = getGlobalOffset()
-            --	print2DMap(orgTerrainMap)
+            local delta=getGlobalOffset()
+            updateMaxima()
+            local working={}
+            for _,entry in ipairs(LandLordTable) do
+                local id=entry[1]
+                if Spring.GetUnitIsActive(id) and not Spring.GetUnitIsStunned(id) then
+                    working[#working+1]=entry
+                end
+            end
+            if delta~=0 or #working>0 or (GG.DynDefMap and next(GG.DynDefMap)) then
+                if not orgTerrainMap[1] then snapshot() end
+                offset=offset+delta
+                insertDynamicDeformationMaps()
+                for _,entry in ipairs(working) do deform(entry) end
+                nextTile=0
+            end
         end
-
-        --by now we have the global HeightMap stored in the TerrainMapWorkingCopy
-        if f % UPDATE_FREQUNECY > 0 and f % UPDATE_FREQUNECY < 66 then
-
-            --Spring.Echo("JWL_LoadDistributor working on PieceNr:".. (f%UPDATE_FREQUNECY) .."of 64")
-            --this function distributes the terraforming workload into 64 equal parts - each frame taking one part
-            loadDistributor(((f % UPDATE_FREQUNECY)), WaterOffsetMain)
+        if nextTile then
+            publish(nextTile)
+            nextTile=nextTile+1
+            if nextTile==64 then nextTile=nil end
         end
     end
 end

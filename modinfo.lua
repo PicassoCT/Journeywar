@@ -14,4 +14,10 @@ local modinfo = {
 	}
 }
 
+-- Release packages substitute the token above. A source checkout also
+-- needs a concrete version so Recoil can find it by the same game name.
+if modinfo.version == ('$' .. 'VERSION') then
+    modinfo.version = '149.0'
+end
+
 return modinfo

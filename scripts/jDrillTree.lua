@@ -77,7 +77,6 @@ SIG_WEDEL = 1
 --Created
 
 function Steam(idof)
-    SetSignalMask(SIG_STEAM)
     dice = math.random(1, 10)
     if dice == 1 then
         Spring.PlaySoundFile("sounds/cgama/steamone.wav", 0.5)
@@ -103,91 +102,43 @@ end
 function transFormTree(treeID)
     teamID = Spring.GetUnitTeam(treeID)
     x, y, z = Spring.GetUnitPosition(treeID)
-    Spring.CreateUnit("jtree2activate", x, y, z, 0, teamID)
-    Spring.DestroyUnit(treeID, false, true)
+    if Spring.CreateUnit("jtree2activate", x, y, z, 0, teamID) then
+        Spring.DestroyUnit(treeID, false, true)
+    end
 end
 
 function gamaDamage()
-    HitPointsReduce = 5
-    selectRange = 260
-    SetSignalMask(SIG_GAMA)
-    CuredByRadiationUnitTypes = {
-        UnitDefNames[""]
-    }
-
-    local spGetUnitPosition = Spring.GetUnitPosition
-    local spGetUnitDefID = Spring.GetUnitDefID
-    local spGetUnitsInCylinder = Spring.GetUnitsInCylinder
-    local spSetUnitHealth = Spring.SetUnitHealth
-    local spGetUnitHealth = Spring.GetUnitHealth
-    local ltransformTree = transFormTree
-    local lsteam = Steam
-    radiationResistantUnitTypes = getRadiationResistantUnitTypeTable()
-
-    while (true) do
-
-        piecePosX, piecePosY, piecePosZ = spGetUnitPosition(unitID)
-        proChoice = {}
-        proChoice = spGetUnitsInCylinder(piecePosX, piecePosZ, selectRange)
-
-        process(proChoice,
-            function(id)
-                if id then
-                    defID = Spring.GetUnitDefID(id)
-                    if radiationResistantUnitTypes[defID] then
-                        if defID == UnitDefNames["jtree2"].id then
-                            ltransformTree(id)
-                        end
-                        if defID == UnitDefNames["jtree2activate"].id then
-                            tempHP = Spring.GetUnitHealth(id)
-                            tempHP = tempHP + HitPointsReduce
-                            Spring.SetUnitHealth(id, tempHP)
-                        end
-
-                    else
-                        StartThread(lsteam, id)
-                        Spring.AddUnitDamage(id, HitPointsReduce)
+    local resistant=getRadiationResistantUnitTypeTable()
+    local x,_,z=Spring.GetUnitPosition(unitID)
+    while true do
+        if Spring.GetUnitIsActive(unitID) and not Spring.GetUnitIsStunned(unitID)
+            and Spring.GetGroundHeight(x,z)>=0 then
+            for _,id in ipairs(Spring.GetUnitsInCylinder(x,z,260)) do
+                local def=Spring.GetUnitDefID(id)
+                if id~=unitID and def and Spring.GetUnitIsDead(id)==false then
+                    if def==UnitDefNames.jtree2.id then
+                        transFormTree(id)
+                    elseif def==UnitDefNames.jtree2activate.id then
+                        local hp,max=Spring.GetUnitHealth(id)
+                        Spring.SetUnitHealth(id,math.min(max,hp+5))
+                    elseif not resistant[def] then
+                        StartThread(Steam,id)
+                        Spring.AddUnitDamage(id,5)
                     end
                 end
-            end)
+            end
+        end
         Sleep(1000)
     end
 end
 
-
-
-
-
-gameConfig= getGameConfig()
-
-
 function thisIsTheEnd()
-    Sleep(1000)
-	 x,startHeigth,z= Spring.GetUnitPosition(unitID)
-
-    local spGetUnitPosition = Spring.GetUnitPosition
-    local spGetGroundHeight = Spring.GetGroundHeight
-	
-   
-
-    if not GG.Extrema  then
-        createExtrema()
-    end
-
-
-	while not x or not z and Spring.ValidUnitID(unitID) do
-		x,startHeigth,z= Spring.GetUnitPosition(unitID)
-		Sleep(500)
-	end
-
-	while (Spring.GetGroundHeight(x,z) < startHeigth + gameConfig.MaxDrillTreeHeigth) do
-		Sleep(500)	
-	end
-	
+    local x,_,z=Spring.GetUnitPosition(unitID)
+    local limit=Spring.GetGroundHeight(x,z)+getGameConfig().MaxDrillTreeHeigth
+    while Spring.GetGroundHeight(x,z)<limit do Sleep(500) end
     endOfTimes()
-    overTime = math.random(1000, 50000)
-    Sleep(overTime)
-    Spring.DestroyUnit(unitID, true, false)
+    Sleep(math.random(1000,50000))
+    Spring.DestroyUnit(unitID,true,false)
 end
 
 function script.Killed(recentDamage, maxHealth)
@@ -357,7 +308,7 @@ end
 function emitRandomRadiation()
     local lEmitSfx = EmitSfx
     while (true) do
-        lEmitSfx(drillTreeDrill, 1025)
+        if Spring.GetUnitIsActive(unitID) then lEmitSfx(drillTreeDrill, 1025) end
         naptime = math.random(100, 1200)
         Sleep(naptime)
     end

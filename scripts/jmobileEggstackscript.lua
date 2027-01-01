@@ -456,6 +456,7 @@ end
 
 boolLaunch=false
 function launchBuilding(delayTime)
+    delTime = delayTime or 1000
 	boolLaunch=true
 end
 

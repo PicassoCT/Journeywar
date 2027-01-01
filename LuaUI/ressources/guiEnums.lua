@@ -1,60 +1,10 @@
-return  {
-[CMD.STOP            ]=true,
-[CMD.WAIT            ]=true,
-[CMD.TIMEWAIT        ]=true,
-[CMD.DEATHWAIT       ]=true,
-[CMD.SQUADWAIT       ]=true,
-[CMD.GATHERWAIT      ]=true,
-[CMD.MOVE            ]=true,
-[CMD.PATROL          ]=true,
-[CMD.FIGHT           ]=true,
-[CMD.ATTACK          ]=true,
-[CMD.AREA_ATTACK     ]=true,
-[CMD.GUARD           ]=true,
-[CMD.AISELECT        ]=true,
-[CMD.GROUPSELECT     ]=true,
-[CMD.GROUPADD        ]=true,
-[CMD.GROUPCLEAR      ]=true,
-[CMD.REPAIR          ]=true,
-[CMD.FIRE_STATE      ]=true,
-[CMD.MOVE_STATE      ]=true,
-[CMD.SELFD           ]=true,
-[CMD.LOAD_UNITS      ]=true,
-[CMD.LOAD_ONTO       ]=true,
-[CMD.UNLOAD_UNITS    ]=true,
-[CMD.UNLOAD_UNIT     ]=true,
-[CMD.ONOFF           ]=true,
-[CMD.RECLAIM         ]=true,
-[CMD.CLOAK           ]=true,
-[CMD.STOCKPILE       ]=true,
-[CMD.DGUN            ]=true,
-[CMD.RESTORE         ]=true,
-[CMD.REPEAT          ]=true,
-[CMD.TRAJECTORY      ]=true,
-[CMD.RESURRECT       ]=true,
-[CMD.CAPTURE         ]=true,
-[CMD.AUTOREPAIRLEVEL ]=true,
-[CMD.LOOPBACKATTACK  ]=true,
-[CMD.IDLEMODE		 ]=true,
-},{
-[CMD.STOP            ]=true,
-[CMD.WAIT            ]=true,
-[CMD.TIMEWAIT        ]=true,
-[CMD.DEATHWAIT       ]=true,
-[CMD.SQUADWAIT       ]=true,
-[CMD.GATHERWAIT      ]=true,
-[CMD.AISELECT        ]=true,
-[CMD.GROUPSELECT     ]=true,
-[CMD.GROUPADD        ]=true,
-[CMD.GROUPCLEAR      ]=true,
-[CMD.FIRE_STATE      ]=true,
-[CMD.MOVE_STATE      ]=true,
-[CMD.SELFD           ]=true,
-[CMD.ONOFF           ]=true,
-[CMD.CLOAK           ]=true,
-[CMD.STOCKPILE       ]=true,
-[CMD.REPEAT          ]=true,
-[CMD.TRAJECTORY      ]=true,
-[CMD.AUTOREPAIRLEVEL ]=true,
-}
-
+-- Recoil has retired some of the original group commands.
+local function commands(names)
+    local result = {}
+    for key in names:gmatch("%S+") do
+        if CMD[key] then result[CMD[key]] = true end
+    end
+    return result
+end
+return commands([[STOP WAIT TIMEWAIT DEATHWAIT SQUADWAIT GATHERWAIT MOVE PATROL FIGHT ATTACK AREA_ATTACK GUARD AISELECT GROUPSELECT GROUPADD GROUPCLEAR REPAIR FIRE_STATE MOVE_STATE SELFD LOAD_UNITS LOAD_ONTO UNLOAD_UNITS UNLOAD_UNIT ONOFF RECLAIM CLOAK STOCKPILE DGUN RESTORE REPEAT TRAJECTORY RESURRECT CAPTURE AUTOREPAIRLEVEL LOOPBACKATTACK IDLEMODE]]),
+commands([[STOP WAIT TIMEWAIT DEATHWAIT SQUADWAIT GATHERWAIT AISELECT GROUPSELECT GROUPADD GROUPCLEAR FIRE_STATE MOVE_STATE SELFD ONOFF CLOAK STOCKPILE REPEAT TRAJECTORY AUTOREPAIRLEVEL]])

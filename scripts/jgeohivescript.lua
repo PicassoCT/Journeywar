@@ -293,12 +293,9 @@ end
 
 PEAKFADEHALF = PEAKFADETIME / 4
 
-function UnitsExist()
-	if not monsterID or not enemyID then return false end
-	monsterDead, enemyDead = Spring.GetUnitIsDead(monsterID),Spring.GetUnitIsDead(enemyID)
-	if (not monsterDead or monsterDead == true) or (not enemyDead or enemyDead == true) then	return false	end	
-	
-	return true
+local function UnitsExist(monsterID, enemyID)
+    return monsterID and enemyID and Spring.GetUnitIsDead(monsterID)==false
+        and Spring.GetUnitIsDead(enemyID)==false
 end
 
 function PEAKFADE(monsterID, enemyID, Time, mteam, factor)
@@ -326,7 +323,7 @@ function PEAKFADE(monsterID, enemyID, Time, mteam, factor)
         zoomFactor = 1 - factor
         ax, az = ax * zoomFactor, az * zoomFactor
         px, pz = drehMatrix(ax, az, 0, 0, math.cos(7 * math.pi * factor) * 2 * math.pi)
-        ex, ey, ez = sanitizeCoords(mx + px, y, mz + pz)
+        ex, ey, ez = sanitizeCoords(mx + px, my, mz + pz)
         return ex, ey, ez
     end
 end
@@ -368,6 +365,9 @@ end
 
 
 function RELAX(monsterID, enemyID, Time, mteam, factor)
+    if not UnitsExist(monsterID, enemyID) then return end
+    local ux,_,uz = spGetUnitPosition(monsterID)
+    if not ux then return end
     if monsterID % math.random(45, 67) == 0 then
         ex, ey, ez = Spring.GetUnitPosition(enemyID)
         ex, ey, ez = sanitizeCoords(ex, ey, ez)
@@ -376,7 +376,8 @@ function RELAX(monsterID, enemyID, Time, mteam, factor)
 	 typeOffset= Spring.GetUnitDefID(monsterID)*10
 	  
     mx, my, mz = Spring.GetTeamStartPosition(mteam)
-	 timesinFactor = math.sin(((Spring.GetGameFrame()+typeOffset)% 3000/3000)*math.pi)
+	 if not mx then return end
+    local timesinFactor = math.sin(((Spring.GetGameFrame()+typeOffset)% 3000/3000)*math.pi)
 	 vBlend = mix(makeVector(mx,0,mz), makeVector(ux,0,uz), timesinFactor)
     randVal = math.max(64, 512 * factor) + (monsterID % 25)
     rx, rz = drehMatrix(0, randVal, 0, 0, math.sin(factor * 5 * math.pi) * 2 * math.pi + (monsterID % math.pi))
