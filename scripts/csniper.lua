@@ -1,869 +1,307 @@
 include "createCorpse.lua"
-include "lib_OS.lua"
-include "lib_UnitScript.lua" 
-include "lib_Animation.lua"
-include "lib_Build.lua" 
-include "lib_type.lua" 
-include "classRopeSimulation.lua"
+local Tow = VFS.Include("scripts/sniper_tow.lua")
+local Rig = VFS.Include("scripts/tow_rig.lua")
+local ground = Spring.GetGroundHeight
+local min,max,abs = math.min,math.max,math.abs
+local truck,barrel,flare = piece("csniper"),piece("sstower"),piece("sscflare")
+local mast,ring = piece("sstowf"),piece("sstowf2")
+local wheels = {piece("sswheel"),piece("sswheel2"),piece("sswheel3"),piece("sswheel4")}
+local hitch,stowed,cargo = piece("harpoonupmyass"),piece("ssharpoon"),piece("fp1")
+local rope,offset,basis = {},{},{}
+local types,infantry = getRecycleableUnitTypeTable(),getInfantryTypeTable()
+local SIG_AIM,SIG_MAST,SIG_TOW,SIG_SCOPE = 1,2,4,8
+local moving,folded,dying = false,false,false
+local beamAfter,visible = 45,0
+local active
+local gravity = abs(Game.gravity)/(Game.gameSpeed*Game.gameSpeed)
 
-
-
-turret = piece "sstowgab"
-turret2= piece "sstower"
-flare = piece "sscflare"
---define other pieces
-sstowf = piece "sstowf"
-sstowf2 = piece "sstowf2"
-csniper = piece "csniper"
-cwheel1 = piece "sswheel"
-cwheel2 = piece "sswheel2"
-cwheel3 = piece "sswheel3"
-cwheel3 = piece "sswheel4"
-ssharpoon = piece "ssharpoon"
-overfloor = 3
-piecelenght = 15.4
-nrOfPieces = 12
-baseDistanceToFirstPiece = 50
-totalDistanceToEndPiece =  ((piecelenght-1)*nrOfPieces) --+baseDistanceToFirstPiece - 20
-boolFreeHanging = false
-ropeSpeed = 0
-SIG_AIM = 2^1
-SIG_FOLD = 2^2
-SIG_UNFOLD = 2^3
-SIG_SPAM = 2^4
-SIG_SCOPE = 2^5
-SIG_ROPE =  2^7
-SIG_MOVEIN = 2^8
-SIG_MOVEOUT = 2^9
-
-
-local boolStillAiming = false
-boolFireLock = false
-spamfilterSTART=true
-spamfilterSTOP = false
-local tempIdle=1
-local boolFilterActive = false
-local spotOnTarget = false
-local boolHaveAbreak = false
-local boolTargetInScope = false
-local boolEmit=true
-local harpoonupmyass= piece"harpoonupmyass"
-local bloodemt= piece"bloodemt"
-local emitblood= piece"emitblood"
-local pm1= piece"pm1"
-local pm2= piece"pm2"
-local maxSpeed=math.ceil( 2.5 * 65533)
-
-local AttachUnit = Spring.UnitScript.AttachUnit
-local DropUnit = Spring.UnitScript.DropUnit
-local boolUnitLoaded = false
-local ropestarts={}
-local sensors={}
-rope={}
-
-for i=1,12,1 do
-
-	doop="rs"..i
-	temp="sensor"..i
-	aNewRope="rope0"..i
-	sensors[i]=piece(temp)
-	ropestarts[i]=piece(doop)
-	rope[i]=piece(aNewRope)
-end
-local pi=math.pi
-
-local spGetUnitPiecePosDir=Spring.GetUnitPiecePosDir
-function acquireVehicleDegree()
-	ax,ay,az,_,_,_=spGetUnitPiecePosDir(unitID,pm1)
-	bx,by,bz,_,_,_=spGetUnitPiecePosDir(unitID,pm2)
-
-	opposite=ay-by
-	
-	local ax=ax-bx
-	local az = az - bz
-	
-	local len = math.sqrt( ax*ax +az * az)
-	
-	deg=math.floor(math.atan2(opposite, len)*(180/pi))
-
-	return deg
+local function sound(name,x,y,z)
+    Spring.PlaySoundFile("sounds/csniper/"..name..".wav",0.7,x,y,z)
 end
 
-Infantry=getInfantryTypeTable()
-
-function isInfantry(passengerDefID)
-	if Infantry[passengerDefID] then return true else return false end
+local function position(p,x,y,z)
+    local o=offset[p]
+    Move(p,x_axis,x-o[1])
+    Move(p,y_axis,y-o[2])
+    Move(p,z_axis,z-o[3])
 end
 
-function draggingSound()
-	local spPlaySoundFile=Spring.PlaySoundFile
-	while(true) do
-		wdice=math.random(0,2)
-		if wdice==1 then
-			spPlaySoundFile("sounds/csniper/drag3sec.wav",0.8) 
-			Sleep(3000)
-			spPlaySoundFile("sounds/csniper/drag6sec.wav",0.8) 
-			Sleep(6000)
-		elseif wdice== 0 then
-			spPlaySoundFile("sounds/csniper/drag3sec.wav",0.8) 
-			spPlaySoundFile("sounds/csniper/drag6sec.wav",0.8) 
-			Sleep(4600)
-		else
-			randsleep=math.random(4000,9000)
-			Sleep(randsleep)
-		end
-	end
+local function showLinks(n)
+    if n==visible then return end
+    for i=n+1,visible do
+        local p=rope[i]
+        Hide(p)
+        position(p,0,0,0)
+        Turn(p,y_axis,0)
+        Turn(p,x_axis,0)
+    end
+    for i=visible+1,n do Show(rope[i]) end
+    visible=n
+    if n==0 then Show(stowed) else Hide(stowed) end
 end
 
-local spEmitSfx=EmitSfx
-function dustEmit(boolIsABioUnit)
-	local lEmitSfx=EmitSfx
-	if boolIsABioUnit==true then
-		Spring.PlaySoundFile("sounds/csniper/harpimpflesh.wav") 
-		Sleep(150)
-		for i=1, 22, 1 do
-			lEmitSfx(emitblood,1025)
-			nap=i*4+10
-			Sleep(nap)
-		end
-	else
-		Spring.PlaySoundFile("sounds/csniper/harpimpmetallr.wav") 
-	end
-	local lEmitSfx=EmitSfx
-	local spCreateUnit=Spring.CreateUnit
-	while(true) do
-	
-	if boolMoving==true then
-			if boolIsABioUnit==true then
-				dice=math.random(0,1)
-				if dice==1 then 
-					throw=math.random(4,12)
-					for i=1,throw,1 do
-						lEmitSfx(emitblood,1025) 
-						lEmitSfx(emitblood,1025) 
-						Sleep(98)
-						Sleep(throw)
-					end
-				else 
-					throw=math.random(4,12)
-					for i=1,throw,1 do
-						lEmitSfx(emitblood,1025) 
-						lEmitSfx(emitblood,1025) 
-						Sleep(98)
-						Sleep(throw)
-					end
-					x,y,z,_,_,_=Spring.GetUnitPiecePosDir(unitID, emitblood)
-					teamID=Spring.GetGaiaTeamID()
-					spCreateUnit("blooddecalfactory",x,y,z,0,teamID)
-				end
-				
-			else
-				throw=math.random(4,12)
-				for i=1,throw,1 do
-					lEmitSfx(emitblood,1026) 
-					Sleep(throw)
-					Sleep(throw)
-					lEmitSfx(emitblood,1026) 
-					Sleep(98)
-				end
-				
-			end
-	end
-		nap=math.random(30,200)
-		Sleep(nap)
-	end
+local function draw(line,x,y,z)
+    showLinks(line.n)
+    Rig.frame(unitID,basis)
+    local prev=0
+    for i=1,line.n do
+        local p,point=rope[line.n+1-i],line[i]
+        local yaw,pitch,d,ux,uy,uz=Rig.link(basis,point.x-x,point.y-y,point.z-z)
+        -- The spearhead is 28 units long. Embed its tip four units deep.
+        local shift=i==line.n and d-24 or 0
+        position(p,ux*shift,uy*shift,uz*shift-prev)
+        Turn(p,y_axis,yaw)
+        Turn(p,x_axis,pitch)
+        x,y,z,prev=point.x,point.y,point.z,d
+    end
 end
 
-function Neg(val)
-	if val<=0 then return val end
-	return val*-1
+local function place(s,cx,cy,cz)
+    Rig.frame(unitID,basis)
+    local x,y,z=Rig.localVector(basis,s.x-cx,s.y-cy,s.z-cz)
+    local root=offset[truck]
+    position(cargo,x-root[1],y-root[2],z-root[3])
+    local yaw,pitch,roll=Rig.angles(basis,s)
+    Turn(cargo,y_axis,yaw)
+    Turn(cargo,x_axis,pitch)
+    Turn(cargo,z_axis,roll)
 end
 
-function acquireRopeDegree(i)
-	
-	if i ==1 then			
-		ax,ay,az,_,_,_=Spring.GetUnitPiecePosDir(unitID,sensors[12])
-		ay=(Spring.GetGroundHeight(ax,az))+overfloor
-		bx,by,bz,_,_,_=Spring.GetUnitPiecePosDir(unitID,ropestarts[12])
-		
-		--local 	cy=Spring.GetGroundHeight(bx,bz)
-		local opposite=by-ay 
-		
-		ax=bx-ax
-		az = bz-az
-		local len = math.sqrt( ax*ax +az * az)
-		--Spring.Echo("Length which should always be 13",len)
-		djego=math.floor(math.atan2(opposite, len)*(180/pi))
-		
-		if opposite < 0 then return unNeg(djego) else return Neg(djego) end
-		-------------------------------------------------------------------------------------------------------------------------------------
-	else
-		ax,ay,az,_,_,_=Spring.GetUnitPiecePosDir(unitID,sensors[13-i])--
-		ay=(Spring.GetGroundHeight(ax,az))+overfloor
-		--Spring.Echo("Sensor: ", 13-i .." 	has Position X:", ax, " Position Z:", az)
-		--local 	ay=heightTable[13-i] --Spring.GetGroundHeight(ax,az)
-		bx,by,bz,_,_,_=Spring.GetUnitPiecePosDir(unitID,ropestarts[13-i])
-		
-		--Spring.Echo("RopePivotr: ", 13-i .." 	has Position X:", bx, " Position Z:", bz)
-		local opposite=by-ay +overfloor
-		if opposite >-1 and opposite < 1 then return 0 end
-		local hax=ax-bx
-		local haz = az - bz
-		
-		local len = math.sqrt( hax*hax +haz * haz+ opposite*opposite)
-		--Spring.Echo("Length which should always be 13",len)
-		len=15.4
-		
-		adeg=math.floor(math.atan2(opposite, len)*(180/pi))
-		
-		if opposite <= 0 then return unNeg(adeg) else return Neg(adeg) end
-		
-	end
+local function hitchPos()
+    return Spring.GetUnitPiecePosDir(unitID,hitch)
 end
 
---delMe
-function sensorBlink()
-	-- for i=1,7,1 do
-	-- for i=1,table.getn(sensors),1 do
-	-- EmitSfx(sensors[13-i],1027)
-	-- EmitSfx(sensors[13-i],1027)
-	-- Sleep(60)
-	-- end
-	-- end
-end
---/delMe
-function echoNPreveDegTable()
-	for i=1,table.getn(nPrevDegTable),1 do
-		--Spring.Echo("Piece Nr:",13-i.. " has ",nPrevDegTable[13-i])
-	end
+local function tension(percent)
+    Spring.SetUnitRulesParam(unitID,"jw_tow",percent,{allied=true})
 end
 
-function unNeg(val)
-	if val >= 0 then return val end
-	return val*-1
+local function setSpeed(v)
+    Spring.MoveCtrl.SetGroundMoveTypeData(unitID,"maxSpeed",v)
 end
 
-function clamp(val)
-	if val <= 1 then 
-		return 1 
-	end
-	if val >= 12 then 
-		return 12 
-		
-	else 
-		return val 
-	end
-end
---deprecated
-function sumDegree(startv,endv)
-	if startv==endv then return nPrevDegTable[13-starv] end
-	
-	degSum=0
-
-	for i=startv,endv,1 do
-		
-		if nPrevDegTable[13-i]~= nil then
-			degSum=degSum+nPrevDegTable[13-i]
-		end
-		
-	end
-	--Spring.Echo("DegSum",degSum)
-	return degSum
+local function release(t)
+    if t.attached and Spring.GetUnitTransporter(t.id)==unitID then
+        Spring.UnitScript.DropUnit(t.id)
+    end
+    t.attached=false
+    if t.speed then setSpeed(t.speed) end
+    tension(-1)
 end
 
---function: determinates the degree a piece needs to have
-function detDegree(preInterVallStart,interVallStart,interVallEnd)
-	if preInterVallStart== interVallStart or interVallStart== interVallEnd then return -1*nPrevDegTable[13-interVallStart] end
-	if interVallStart~=1 then
-		local	dist=((interVallEnd-interVallStart))*15.4
-		sx,sy,sz,_,_,_=Spring.GetUnitPiecePosDir(unitID,ropestarts[13-interVallStart])
-		--sy=Spring.GetGroundHeight(sx,sz)
-		ex,ey,ez,_,_,_=Spring.GetUnitPiecePosDir(unitID,sensors[13-interVallEnd])
-		groundheight=Spring.GetGroundHeight(ex,ez)
-		local	opposite=sy-groundheight
-		--Sum of All Previous Degrees -negated, so that whatever we turn is relative zero.
-		
-		-- nPrevDegTable[13-interVallStart]=reSlut
-		reSlut= -1*	nPrevDegTable[13-interVallStart+1] + (math.atan2(opposite,dist)*(180/pi))
-		
-		return reSlut
-	else
-		
-		local	dist=((interVallEnd-interVallStart))*15.4
-		--Spring.Echo("distance",distance)
-		sx,sy,sz,_,_,_=Spring.GetUnitPiecePosDir(unitID,ropestarts[12])
-		sy=Spring.GetGroundHeight(sx,sz)
-		ex,ey,ez,_,_,_=Spring.GetUnitPiecePosDir(unitID,sensors[13-interVallEnd])
-		groundheight=Spring.GetGroundHeight(ex,ez)
-		local	opposite=sy-groundheight
-		--Sum of All Previous Degrees -negated, so that whatever we turn is relative zero.
-		reSlut= acquireVehicleDegree() + (math.atan2(opposite,dist)*(180/pi))
-		-- nPrevDegTable[13-interVallStart]=reSlut
-		return reSlut
-	end
+local function rewind(t)
+    SetUnitValue(COB.BUSY,1)
+    release(t)
+    if t.x then
+        sound("harpoonretract",hitchPos())
+        for i=10,1,-1 do
+            local x,y,z=hitchPos()
+            local k=i/11
+            Tow.cable(t.line,ground,x,y,z,x+(t.x-x)*k,y+(t.y-y)*k,z+(t.z-z)*k,0)
+            draw(t.line,x,y,z)
+            Sleep(33)
+        end
+    end
+    showLinks(0)
+    active=nil
+    SetUnitValue(COB.BUSY,0)
 end
 
-tempVar=1
-heightTable={}
-nPrevDegTable={}
-
---Keep the ropebase physicaly Resting
-rotationOffset =0
-RopeRestPiece=rope[12]
-function ropeRelativeResting()
-	heading =  (Spring.GetUnitHeading(unitID))/ 32768*math.pi
-	while true do	
-	
-		if boolMoving == false then
-			heading =  (Spring.GetUnitHeading(unitID))/ 32768*math.pi
-			Turn(RopeRestPiece,y_axis, -heading + rotationOffset, 15)
-		else	
-			Turn(csniper,y_axis,0 ,2) -- () -- (heading - 8192)*-1 | (-heading+(32768/2))
-			rotationOffset =  (Spring.GetUnitHeading(unitID))/ 32768*math.pi		
-			Turn(RopeRestPiece,y_axis, 0, 1.5)
-		end
-		Sleep(10)
-	end
-
+local function feedback(t,s,frame)
+    if frame%5==0 then
+        local speed=t.speed*(1-0.27*s.strain*min(1,s.weight))
+        if abs(speed-t.limit)>0.25 then
+            setSpeed(speed)
+            t.limit=speed
+        end
+        tension(math.floor(s.strain*100+0.5))
+    end
+    -- Recoil discards impulses <= 0.1. Accumulate downhill pull until
+    -- the tyres slip, and only break static grip when nearly stationary.
+    if s.slip>=0.12 and frame>=t.nextSlip then
+        local vx,_,vz=Spring.GetUnitVelocity(unitID)
+        if vx*vx+vz*vz<0.04 and not Spring.GetUnitTransporter(unitID) then
+            Spring.AddUnitImpulse(unitID,s.backX*s.slip,0,s.backZ*s.slip)
+            t.nextSlip=frame+12
+        end
+        s.slip=0
+    end
+    if s.speed>0.25 then
+        if frame%6==0 then EmitSfx(cargo,t.metal and 1026 or 1025) end
+        if frame>=t.nextSound then
+            sound("drag3sec",s.x,s.y,s.z)
+            t.nextSound=frame+94
+        end
+    end
 end
 
---limits ropephysix instances
-function checkSnipers()
-	local snipersTotal= GG.GlobalSniperRopeSimTable.Ids
-	local boolAltered = false
-	for i=1,#snipersTotal, 1 do
-		if snipersTotal[i] then
-			if Spring.GetUnitIsDead(snipersTotal[i]) ==true then
-				table.remove(snipersTotal,snipersTotal[i])
-				i=math.max(1,i-1)	
-				boolAltered=true
-			end
-		end
-	end
-	GG.GlobalSniperRopeSimTable.number=#snipersTotal
-	GG.GlobalSniperRopeSimTable.Ids=snipersTotal
-	return boolAltered
+local function tow(t,s)
+    SetSignalMask(SIG_TOW)
+    while doesUnitExistAlive(t.id) and Spring.GetUnitTransporter(t.id)==unitID do
+        local cx,cy,cz=Spring.GetUnitPosition(unitID)
+        local ax,ay,az=hitchPos()
+        -- Both meshes use this frame's contact. The step computes the
+        -- cable at that contact and advances the slide for the next frame.
+        place(s,cx,cy,cz)
+        t.x,t.y,t.z=s.x,s.y+5,s.z
+        if not Tow.step(s,ground,gravity,ax,ay,az,cx,cz) then break end
+        draw(s.line,ax,ay,az)
+        feedback(t,s,Spring.GetGameFrame())
+        Sleep(33)
+    end
+    rewind(t)
 end
 
-boolIHaveSimActive = false
-function ourOnlyRope (passengerID)
-	SetSignalMask(SIG_ROPE)
-	local 	passengerDefID=Spring.GetUnitDefID(passengerID)
-		
-	boolBioUnit = false
-	if isInfantry(passengerDefID)==true or passengerDefID == UnitDefNames["gjbigbiowaste"].id or 	passengerDefID == UnitDefNames["gjmedbiogwaste"].id then
-		boolBioUnit=true
-	end
-	Turn(bloodemt,y_axis,math.rad(-90),0.03)
-	StartThread(dustEmit,boolBioUnit)
-	StartThread(draggingSound)
-	
-	while(boolUnitLoaded==true) do
-		Sleep(50)
-	end
-	
-	Turn(bloodemt,y_axis,math.rad(0),0)	
+function script.TransportPickup(id)
+    if active or dying or not doesUnitExistAlive(id) or isTransported(id) then return end
+    local def=Spring.GetUnitDefID(id)
+    if not (types[def] or infantry[def]) then return end
+    SetSignalMask(SIG_TOW)
+    SetUnitValue(COB.BUSY,1)
+    local name=UnitDefs[def].name
+    local heavy=name=="gjbigbiowaste" or name=="gcvehiccorpse"
+    local weight=heavy and 1.4 or infantry[def] and 0.5 or 0.8
+    local t={id=id,line=Tow.line(),nextSlip=0,nextSound=0,
+        metal=name=="gcvehiccorpse" or name=="gcvehiccorpsemini"}
+    active=t
+    local ax,ay,az=hitchPos()
+    local x,y,z=Spring.GetUnitPosition(id)
+    local frames=max(3,math.ceil(math.sqrt((x-ax)^2+(z-az)^2)/10))
+    sound("harpoonexp"..math.random(1,2),ax,ay,az)
+    local _,_,order=Spring.GetUnitCurrentCommand(unitID)
+    for i=1,frames do
+        Sleep(33)
+        local _,_,now=Spring.GetUnitCurrentCommand(unitID)
+        if dying or order~=now or not doesUnitExistAlive(id) or isTransported(id) then return rewind(t) end
+        ax,ay,az=hitchPos()
+        x,y,z=Spring.GetUnitPosition(id)
+        local k=i/frames
+        t.x,t.y,t.z=ax+(x-ax)*k,ay+(y+5-ay)*k+24*k*(1-k),az+(z-az)*k
+        Tow.cable(t.line,ground,ax,ay,az,t.x,t.y,t.z,0)
+        draw(t.line,ax,ay,az)
+    end
+    if t.line.dist>=179 then return rewind(t) end
+    local fx,_,fz=Spring.GetUnitDirection(id)
+    local long=name=="gjbigbiowaste" or name=="gjmedbiogwaste"
+    local s=Tow.new(ground,x,z,math.atan2(fx,fz),weight,ax,ay,az,long)
+    place(s,Spring.GetUnitPosition(unitID))
+    Spring.UnitScript.AttachUnit(cargo,id)
+    if Spring.GetUnitTransporter(id)~=unitID then return rewind(t) end
+    t.attached=true
+    t.speed=Spring.GetUnitMoveTypeData(unitID).maxSpeed
+    t.limit=t.speed
+    sound(t.metal and "harpimpmetallr" or "harpimpflesh",x,y,z)
+    tension(0)
+    SetUnitValue(COB.BUSY,0)
+    StartThread(tow,t,s)
 end
 
-local fourPieces= {}
-	  fourPoints= {}
-for i=1,4 do
-	fourPieces[i]= piece("fp"..i)
-	fourPoints[i]= {}
+function script.TransportDrop(id)
+    if not active or not active.attached or id~=active.id then return end
+    Signal(SIG_TOW)
+    SetSignalMask(SIG_TOW)
+    rewind(active)
 end
 
-transportableDefIds= getRecycleableUnitTypeTable()
-infantryTypeTable= getInfantryTypeTable()
-local transportedID=nil
-function script.TransportPickup(passengerID)
-	--Spring.Echo("TransportPickup")
-	local UnitedDefIDs=Spring.GetUnitDefID(passengerID)
-	if boolUnitLoaded == false and (transportableDefIds[UnitedDefIDs] or infantryTypeTable[UnitedDefIDs]) then
-		SetUnitValue(COB.BUSY, 1)	
-		
-		local px1, py1, pz1 = Spring.GetUnitPosition(unitID)
-		local px2, py2, pz2 = Spring.GetUnitPosition(passengerID)
-		local dx, dy , dz = px2 - px1, py2 - py1, pz2 - pz1
-		norm= math.sqrt(dx^2 +dy^2 +dz^2)
-		sheading = (65533 - Spring.GetHeadingFromVector(dx/norm, dz/norm)) - (Spring.GetUnitHeading(unitID))/(32768*math.pi)
-		WTurn(csniper,y_axis,sheading ,12) -- () -- (heading - 8192)*-1 | (-heading+(32768/2))
-
-		expandRope()
-		transportedID=passengerID
-		AttachUnit(bloodemt, passengerID)
-		retractRopePercent(60,15)
-		boolUnitLoaded=true
-		
-		StartThread(ropeRelativeResting)
-		StartThread(ourOnlyRope,passengerID)
-		
-	
-		SetUnitValue(COB.BUSY, 0)
-	end		
-end		
-
-function script.TransportDrop(passengerID, x, y, z)
-	Signal(SIG_ROPE)
-	
-	retractRope() 
-	if boolUnitLoaded == false then return end
-	--if unit not boolUnitLoaded
-	SetUnitValue(COB.BUSY, 1)
-	
-	DropUnit(transportedID)
-	transportedID=nil
-	boolUnitLoaded = false
-	
-	SetUnitValue(COB.BUSY, 0)
-end
------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
-local function spamFilter()
-	SetSignalMask(SIG_SPAM)
-	
-	while (true) do
-		
-		if spamfilterSTART==true and spamfilterSTOP== false then 
-			for it=0,3,1 do
-				Sleep(1024)
-				if spamfilterSTOP==true then
-					spamfilterSTART = false
-					break 
-				end
-			end
-			if spamfilterSTART==true then
-				--if spamfilterSTART is still ==true then
-				Signal(SIG_FOLD)
-				
-				StartThread (fold) 
-			end
-			
-		end
-		
-		if spamfilterSTOP==true and spamfilterSTART== false then 
-			for it=0,3,1
-			do
-				Sleep(1024)
-				if spamfilterSTART==true then
-					spamfilterSTOP = false
-					break 
-				end
-			end
-			if spamfilterSTOP==true then
-				--if spamfilterSTOP is still ==true then
-				Signal(SIG_FOLD)
-				Signal(SIG_UNFOLD)
-				StartThread(unfold) 
-			end
-			
-		end
-		
-		if spamfilterSTOP== false and spamfilterSTART== false then 
-			
-			----Spring.Echo("No idea what you did, but you broke it. You gonna pay!")
-			
-		end
-		
-	end
+-- A short stop to turn should not restart a 13-second deployment.
+local function deploy(travel)
+    SetSignalMask(SIG_MAST)
+    Sleep(4096)
+    if travel then
+        folded=true
+        Signal(SIG_AIM)
+        Turn(barrel,x_axis,0,1.85)
+        Turn(ring,y_axis,math.pi,4)
+        WaitForTurn(ring,y_axis)
+        Move(mast,y_axis,-65,6)
+        WaitForMove(mast,y_axis)
+        Hide(mast)
+    elseif folded then
+        Show(mast)
+        Move(mast,y_axis,1,5)
+        WaitForMove(mast,y_axis)
+        Turn(ring,y_axis,0,4)
+        WaitForTurn(ring,y_axis)
+        folded=false
+    end
 end
 
-function fold()
-	boolFireLock=true
-	Signal(SIG_UNFOLD)
-	SetSignalMask(SIG_FOLD)
-	----Spring.Echo("ThreadUnFold")
-	
-	Turn(turret,x_axis,math.rad(0),2.2*3)
-	Turn(turret,y_axis,math.rad(0),2.2*3)
-	Turn(turret,z_axis,math.rad(0),2.2*3)
-	WaitForTurn(turret,x_axis)
-	Turn(turret, x_axis,math.rad(0),1.85*3)
-	Turn(turret2, x_axis,math.rad(0),1.85*3)
-	Turn(sstowf2,y_axis,math.rad(180),4*3)
-	WaitForTurn(sstowf2,y_axis)
-	WaitForTurn(turret2, x_axis)
-	Move(sstowf,y_axis, -65,165.0)
-	WaitForMove(sstowf,y_axis)
-	Sleep(50)
-	Hide(sstowf)
-	Hide(sstowf)
-	Turn(turret,y_axis,math.rad(0),2.2*3)
-	
-	while(true) do
-
-		Sleep(1024)
-	end
+local function movement(travel)
+    if moving==travel or dying then return end
+    moving=travel
+    Signal(SIG_MAST)
+    StartThread(deploy,travel)
 end
 
-function unfold()
-	
-	Signal(SIG_FOLD)
-	----Spring.Echo("ThreadFold")
-	SetSignalMask(SIG_UNFOLD)
-	Show(sstowf)
-	Show(sstowf)
-	turner=math.random(-2,2)
-	Turn(turret,x_axis,math.rad(turner),1)
-	WaitForTurn(turret,x_axis)
-	Move(sstowf,y_axis, 0,5)
-	WaitForMove(sstowf,y_axis)
-	boolFireLock = false
-	
-	
-	
-end
+function script.StartMoving() movement(true) end
+function script.StopMoving() movement(false) end
 
-function TargetInScope()
-	SetSignalMask(SIG_SCOPE)
-	Sleep(20000)
-	boolTargetInScope = false
-	
-end
-
-boolMoving= false
-adaptionfactor=0.0
-
-function moveDetector()
-ox,oy,oz= Spring.GetUnitPosition(unitID)
-	while true do
-		lx,ly,lz= Spring.GetUnitPosition(unitID)
-		if distance(ox,oy,oz,lx,ly,lz)> 10 then
-			boolMoving = true
-		else
-			boolMoving=false
-		end
-		Sleep(350)
-		ox,oy,oz=lx,ly,lz
-	end
-end
-
-function script.StartMoving()
-	if boolFilterActive== false then
-		Signal(SIG_SPAM)
-		StartThread(spamFilter)
-		boolFilterActive=true
-	end
-	Turn(csniper, y_axis, math.rad(0),9)
-	spamfilterSTOP = false
-	spamfilterSTART=true
-end
-
-function script.StopMoving()
-	-- ----Spring.Echo ("stopped walking!")
-	spamfilterSTART = false 
-	spamfilterSTOP=true 
-
-end
-
-local function spamFilter()
-	SetSignalMask(SIG_SPAM)
-	
-	while (true) do
-		
-		if spamfilterSTART==true and spamfilterSTOP== false then 
-			for it=0,3,1 
-			do
-				Sleep(1024)
-				if spamfilterSTOP==true then
-					spamfilterSTART = false
-					break 					
-				end
-			end
-			if spamfilterSTART==true then
-				--if spamfilterSTART is still ==true then
-				Signal(SIG_FOLD)
-				
-				StartThread (fold)				
-			end
-			
-		end
-		
-		if spamfilterSTOP==true and spamfilterSTART== false then 
-			for it=0,3,1 
-			do
-				Sleep(1024)
-				if spamfilterSTART==true then
-					spamfilterSTOP = false
-					break 					
-				end
-			end
-			if spamfilterSTOP==true then
-				--if spamfilterSTOP is still ==true then
-				Signal(SIG_FOLD)
-				Signal(SIG_UNFOLD)
-				StartThread(unfold)			
-			end
-			
-		end
-		
-		if spamfilterSTOP== false and spamfilterSTART== false then 
-			
-			----Spring.Echo("No idea what you did, but you broke it. You gonna pay!")
-			
-		end
-		
-	end
-end
-
-function fold()
-	boolFireLock=true
-	Signal(SIG_UNFOLD)
-	SetSignalMask(SIG_FOLD)
-	----Spring.Echo("ThreadUnFold")
-	
-	Turn(turret,x_axis,math.rad(0),2.2)
-	Turn(turret,y_axis,math.rad(0),2.2)
-	Turn(turret,z_axis,math.rad(0),2.2)
-	WaitForTurn(turret,x_axis)
-	Turn(turret, x_axis,math.rad(0),1.85)
-	Turn(turret2, x_axis,math.rad(0),1.85)
-	Turn(sstowf2,y_axis,math.rad(180),4)
-	WaitForTurn(sstowf2,y_axis)
-	WaitForTurn(turret2, x_axis)
-	Move(sstowf,y_axis, -65,6)
-	WaitForMove(sstowf,y_axis)
-	Sleep(50)
-	Hide(sstowf)
-	Hide(sstowf)
-	Turn(turret,y_axis,math.rad(0),2.2)
-	
-	while(true) do
-		Turn(turret,y_axis,math.rad(0),2.2)
-		Sleep(1024)
-	end
-end
-
-function unfold()
-	
-	Signal(SIG_FOLD)
-	----Spring.Echo("ThreadFold")
-	SetSignalMask(SIG_UNFOLD)
-	Show(sstowf)
-	Show(sstowf)
-	turner=math.random(-2,2)
-	Turn(turret,x_axis,math.rad(turner),1)
-	WaitForTurn(turret,x_axis)
-	Move(sstowf,y_axis, 1,5)
-	WaitForMove(sstowf,y_axis)
-	boolFireLock = false
-	Turn(sstowf2,y_axis,math.rad(0),4)
-	while(true) do
-		Sleep(512)
-
-	end
-	
-	
-end
-
-function delayedReactivation()
-Sleep(5000)
-boolEmit=true	
-end
-
-function constLazzorsEmit()
-	Sleep(1500)
-	local lEmitSfx = EmitSfx
-
-	while(true) do
-		
-		if boolEmit == true then
-
-			lEmitSfx(flare,1028)
-		end
-		--EmitSfx by force
-		Sleep(65)
-		
-	end	
-end
-
-function retractRopePercent(opercent, speed)
-	percent = math.ceil((opercent/100)*12)
-	Move(harpoonupmyass,z_axis,(percent-1)*14,speed)
-	RopeRestPiece=rope[math.max(1,percent-2)]
-	for i=1, percent-2,1 do
-		tMinus= tMinus+14
-		Turn(rope[(13-i)],x_axis,math.rad(0),600)
-		Turn(rope[(13-i)],z_axis,math.rad(0),600)
-		Turn(rope[(13-i)],y_axis,math.rad(0),600)
-		Show(rope[(13-i)])
-		Sleep(10)
-	end
-	
-	for i=percent-2, 12,1 do
-		Hide(rope[(i)])
-	end
-end
-
-function expandRopePercent(percent, speed)
-	percent = math.ceil((percent/100)*12)
-	tMinus=166
-
-	for i=1, percent,1 do
-		tMinus=tMinus-14
-		Move(harpoonupmyass,z_axis,tMinus,speed)
-		Show(rope[i])
-		WaitForMove(harpoonupmyass,z_axis)
-	end
-end
-
---function retracts rope from any lenght
-function retractRope()
-
-	Spring.PlaySoundFile("sounds/csniper/harpoonretract.wav") 
-	Sleep(666)
-	Move(harpoonupmyass,z_axis,166,420)
-	Sleep(50)
-
-	for i=1, 12,1 do
-		Turn(rope[(13-i)],x_axis,math.rad(0),600)
-		Turn(rope[(13-i)],z_axis,math.rad(0),600)
-		Turn(rope[(13-i)],y_axis,math.rad(0),600)
-		Hide(rope[(13-i)])
-		Sleep(10)
-	end
-	Show(ssharpoon)
-end
---function expands the Rope to maximalLength
-function expandRope()
-	bool=math.random(0,1)
-	if bool== 1 then
-		Spring.PlaySoundFile("sounds/csniper/harpoonexp1.wav") 
-	else
-		Spring.PlaySoundFile("sounds/csniper/harpoonexp2.wav") 
-	end
-	
-	Hide(ssharpoon)
-	tMinus=166
-	harpoonSpeed=42
-	Move(harpoonupmyass,z_axis,tMinus,ropeSpeed)
-	for i=1, #rope,1 do
-		tMinus=tMinus-14
-		Move(harpoonupmyass,z_axis,tMinus,420)
-		Show(rope[i])
-		WaitForMove(harpoonupmyass,z_axis)
-	end
+local function scope()
+    SetSignalMask(SIG_SCOPE)
+    while not dying do
+        if not moving and not folded and Spring.GetGameFrame()>=beamAfter then
+            EmitSfx(flare,1028)
+        end
+        Sleep(66)
+    end
 end
 
 function script.Create()
-	Turn(csniper,y_axis,0 ,12)
-
-	Hide(flare)
-	Signal(SIG_SPAM)
-	for i=1, #rope do
-		Hide(rope[i])
-	end
-	StartThread(constLazzorsEmit)
-	StartThread(moveDetector)
+    Hide(flare)
+    offset[truck]=Spring.GetUnitPieceInfo(unitID,truck).offset
+    offset[cargo]=Spring.GetUnitPieceInfo(unitID,cargo).offset
+    Move(hitch,z_axis,-13)
+    for i=1,12 do
+        local p=piece("rope0"..i)
+        rope[i]=p
+        offset[p]=Spring.GetUnitPieceInfo(unitID,p).offset
+        Hide(p)
+        position(p,0,0,0)
+    end
+    tension(-1)
+    StartThread(scope)
 end
 
-function script.Killed(recentDamage,_)
-	if boolIHaveSimActive== true then
-		GG.SniperRopeSim = dec(GG.SniperRopeSim)
-	end
-	Signal(SIG_SPAM)
-	Signal(SIG_FOLD)
-	Signal(SIG_UNFOLD)
-	
-	flipFlop=math.random(0,1)
-	
-	if flipFlop==1 then
-		Turn(sstowf2,x_axis,math.rad(35),2)
-		WaitForTurn(sstowf2,x_axis)
-		Turn(sstowf2,x_axis,math.rad(78),6)
-		WaitForTurn(sstowf2,x_axis)
-		Turn(sstowf2,x_axis,math.rad(92),9)
-		WaitForTurn(sstowf2,x_axis)
-		Sleep(250)
-		Explode (cwheel1, SFX.FIRE)
-		Explode (cwheel2, SFX.FIRE)
-		Explode (cwheel3, SFX.FIRE)
-		Explode (cwheel3, SFX.FIRE)
-		Explode (turret2, SFX.SMOKE)
-		Explode (csniper, SFX.FIRE + SFX.SMOKE)
-	end
-	
-	if flipFlop==0 then
-		Turn(csniper,z_axis,math.rad(35),2)
-		WaitForTurn(csniper,z_axis)
-		Turn(csniper,z_axis,math.rad(78),6)
-		WaitForTurn(csniper,z_axis)
-		Turn(csniper,z_axis,math.rad(93),9)
-		WaitForTurn(csniper,z_axis)
-		Turn(csniper,z_axis,math.rad(85),6)
-		WaitForTurn(csniper,z_axis)
-		
-		Turn(csniper,z_axis,math.rad(93),9)
-		WaitForTurn(csniper,z_axis)
-		Sleep(250)		
-		Explode (cwheel1, SFX.FIRE)
-		Explode (cwheel2, SFX.FIRE)
-		Explode (cwheel3, SFX.FIRE)
-		Explode (cwheel3, SFX.FIRE)
-		Explode (turret2, SFX.SMOKE)
-		Explode (csniper, SFX.FIRE + SFX.SMOKE)
-		
-		
-	end
-	
-	createCorpseCUnitSmall(recentDamage) 
-	
-	return 0
-end
-
-function script.StartMoving()
-	if boolFilterActive== false then
-		Signal(SIG_SPAM)
-		StartThread(spamFilter)	
-		boolFilterActive=true
-	end
-	boolEmit=false	
-	spamfilterSTOP = false
-	spamfilterSTART=true
-	
-end
-
-function script.StopMoving()
-	-- ----Spring.Echo ("stopped walking!")
-	spamfilterSTART = false		
-	spamfilterSTOP=true		
-end
-
-function script.AimWeapon1(heading ,pitch)	
-	Signal(SIG_AIM)
-	SetSignalMask(SIG_AIM)
-	if boolFireLock==true then
-		return false
-	end
-	
-	if boolFireLock== false then
-		boolStillAiming=true	
-		
-		--aiming animation: instantly turn the gun towards the enemy
-		Turn(sstowf2, y_axis, heading,0.95)
-		Turn(turret2, x_axis, -pitch,0.65)
-		WaitForTurn(sstowf2,y_axis)
-		WaitForTurn(turret2,x_axis)
-		
-		return true
-	end	
-end
-
-function script.AimFromWeapon1() 
-
-	return turret2 
-end
-
-function script.QueryWeapon1() 
-	return turret2
+function script.AimFromWeapon1() return barrel end
+function script.QueryWeapon1() return barrel end
+function script.AimWeapon1(heading,pitch)
+    Signal(SIG_AIM)
+    SetSignalMask(SIG_AIM)
+    if folded or dying then return false end
+    Turn(ring,y_axis,heading,0.95)
+    Turn(barrel,x_axis,-pitch,0.65)
+    WaitForTurn(ring,y_axis)
+    WaitForTurn(barrel,x_axis)
+    return not folded and not dying
 end
 
 function script.FireWeapon1()
-	Signal(SIG_SCOPE)
-	boolTargetInScope=true	
-	Spring.PlaySoundFile("sounds/csniper/csniper.wav") 
-	boolStillAiming = false
-	boolEmit = false	
-	Turn(turret2, x_axis, math.rad(-5),35)
-	StartThread(delayedReactivation)
-	return true
+    sound("csniper",Spring.GetUnitPosition(unitID))
+    beamAfter=Spring.GetGameFrame()+150
+    Turn(barrel,x_axis,math.rad(-5),35)
+    return true
 end
 
+function script.Killed(recentDamage)
+    dying=true
+    Signal(SIG_TOW+SIG_SCOPE+SIG_MAST+SIG_AIM)
+    if active then release(active) end
+    showLinks(0)
+    local tip=math.random(0,1)==1
+    local p,axis=tip and ring or truck,tip and x_axis or z_axis
+    for _,step in ipairs({{35,2},{78,6},{93,9}}) do
+        Turn(p,axis,math.rad(step[1]),step[2])
+        WaitForTurn(p,axis)
+    end
+    if not tip then
+        Turn(p,axis,math.rad(85),6)
+        WaitForTurn(p,axis)
+        Turn(p,axis,math.rad(93),9)
+        WaitForTurn(p,axis)
+    end
+    Sleep(250)
+    for _,wheel in ipairs(wheels) do Explode(wheel,SFX.FIRE) end
+    Explode(barrel,SFX.SMOKE)
+    Explode(truck,SFX.FIRE+SFX.SMOKE)
+    createCorpseCUnitSmall(recentDamage)
+    return 0
+end

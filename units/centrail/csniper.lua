@@ -2,7 +2,7 @@ local unitName = "csniper"
 
 local unitDef = {
 	name = "Safarisniper",
-	Description = "deployed Sharpshooter - can drag harpooned trophys to base <Long Range Ground Unit/ Recycleable Transporter>",
+	Description = "Deploys to fire. Harpoon remains and release them near an Industrial Complex.",
 	objectName = "csniper.s3o",
 	script = "csniper.lua",
 	buildPic = "csniper.png",
@@ -49,6 +49,7 @@ local unitDef = {
 	holdSteady =true,
 	releaseHeld =true,
 	transportCapacity   = 1,
+	loadingRadius = 148,
 	transportSize       = 90000,
 	  
 	  

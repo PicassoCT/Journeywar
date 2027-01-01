@@ -1,26 +1,11 @@
+include "salvage_decay.lua"
 boolCrawler=false
 SIG_HEART= 1
 SIG_BREATH=2
 SIG_GALLE=4
 SIG_CRAWL=8
 SIG_LIVER=16
-SIG_DEATH=32
-
-function contemplateOrigin()
-	boolPositionUnchanged=true
-	xo,yo,zo=Spring.GetUnitPosition(unitID)
-	while(boolPositionUnchanged==true) do
-		x,y,z=Spring.GetUnitPosition(unitID)
-		if x~=xo and z~=zo then
-			boolPositionUnchanged=false
-			for i=1,table.getn(Obj),1 do
-				Hide(Obj[i])
-			end
-			Signal(SIG_DEATH)
-		end
-		Sleep(2000)
-	end
-end
+local SIG_DRIFT=32
 
 function bodyBuilder()
 	if boolCrawler==false then
@@ -629,6 +614,7 @@ function deadAnimation()
 end
 
 function moveIt()
+    SetSignalMask(SIG_DRIFT)
 	Move(Mover,x_axis,85,0)
 	Move(Mover,x_axis,44,1.5)
 	while (true==Spring.UnitScript.IsInMove (Mover,x_axis)) do
@@ -648,16 +634,12 @@ function moveIt()
 	deadAnimation()
 end
 
-function tillDeathDoAsPart()
-	SetSignalMask(SIG_DEATH)
-	Sleep(300000)
-	Move(center,y_axis,-100,0.25)
-	WaitForMove(center,y_axis)
-	Spring.DestroyUnit(unitID,false,true)
+local function stopCrawling()
+    if not boolCrawler then return end
+    Signal(SIG_DRIFT)
+    deadAnimation()
+    Move(Mover,x_axis,0,45)
 end
-
-
-
 
 function script.Create()
 	Spring.SetUnitNeutral(unitID, true)
@@ -674,6 +656,5 @@ function script.Create()
 	end
 	
 	bodyBuilder()
-	StartThread(tillDeathDoAsPart)
-	StartThread(contemplateOrigin)
+	StartThread(salvageDecay,center,Obj,300*Game.gameSpeed,100,0.25,stopCrawling)
 end

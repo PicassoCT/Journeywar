@@ -1,3 +1,4 @@
+include "salvage_decay.lua"
 include "lib_OS.lua"
 include "lib_UnitScript.lua"
 include "lib_Animation.lua"
@@ -78,7 +79,6 @@ for i = 1, 11, 1 do
     debris[i] = piece(Emiters)
 end
 
-SIG_DEATH = 32
 stmax = 20
 function turnEmitorToTheWind()
     dx, dy, dz, strength = Spring.GetWind()
@@ -94,24 +94,6 @@ function turnEmitorToTheWind()
     degreeToTurn = math.atan2(dx, dz)
     Turn(emitfire, y_axis, math.rad(degreeToTurn), 2.5)
 end
-
-
-function contemplateOrigin()
-    boolPositionUnchanged = true
-    xo, yo, zo = Spring.GetUnitPosition(unitID)
-    while (boolPositionUnchanged == true) do
-        x, y, z = Spring.GetUnitPosition(unitID)
-        if x ~= xo and z ~= zo then
-            boolPositionUnchanged = false
-            for i = 1, table.getn(debris), 1 do
-                Hide(debris[i])
-            end
-            Signal(SIG_DEATH)
-        end
-        Sleep(2000)
-    end
-end
-
 
 
 function onFireUpInHere()
@@ -277,14 +259,6 @@ function hideAndSeek()
 end
 
 
-function TimeOfMyLife()
-    SetSignalMask(SIG_DEATH)
-    Sleep(240000)
-    Move(center, y_axis, -30, 3)
-    WaitForMove(center, y_axis)
-    Spring.DestroyUnit(unitID, false, true)
-end
-
 function script.Killed()
 
     return 1
@@ -374,6 +348,5 @@ function script.Create()
     end
 
     hideAndSeek()
-    StartThread(TimeOfMyLife)
-    StartThread(contemplateOrigin)
+    StartThread(salvageDecay,center,debris,240*Game.gameSpeed,30,3)
 end

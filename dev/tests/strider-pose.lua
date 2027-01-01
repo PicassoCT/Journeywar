@@ -2,7 +2,7 @@
 -- solver using the scripted rotations, including asymmetry and parent yaw.
 local frame, x, z, angle, raised = 0, 1000, 1000, 0, 0
 local sin, cos, abs = math.sin, math.cos, math.abs
-local patchX, patchZ
+local patchX, patchZ, roof, kind, carried, blocked, cloaked
 local function ground(px,pz)
     local pad = patchX and (px-patchX)^2+(pz-patchZ)^2 < 15^2
     return 40 + 0.13*(px-1000) - 0.08*(pz-1000) + (pad and raised or 0)
@@ -18,10 +18,22 @@ local env = setmetatable({
     Hide=noop, Signal=noop, SetSignalMask=noop, WaitForTurn=noop,
     StartThread=function(fn) pose=coroutine.create(fn); wake=frame end,
     Sleep=coroutine.yield, VFS={Include=dofile},
-    Spring={
+    UnitDefs={[7]={}}, Spring={
         GetGameFrame=function() return frame end,
         GetUnitPieceInfo=function(_,p) return pieces[p] end,
-        GetUnitTransporter=noop,
+        GetUnitTransporter=function(id) if id==2 then return carried end end,
+        GetUnitDefID=function() return 7 end,
+        GetUnitBlocking=function() return not blocked end,
+        GetFeatureBlocking=function() return not blocked end,
+        GetUnitIsDead=function() return false end,
+        GetUnitIsCloaked=function() return cloaked end,
+        TraceRayBetweenPositions=function(px,top,pz,ex,bottom,ez,what)
+            assert(px==ex and pz==ez and bottom==ground(px,pz) and what=="both")
+            if roof and (px-patchX)^2+(pz-patchZ)^2<10^2 then
+                return {{top-bottom-29,1,"unit"},{top-bottom-roof,2,kind}}
+            end
+            return {}
+        end,
         GetUnitPosition=function() return x,ground(x,z),z end,
         GetUnitDirection=function() return sin(angle),0,cos(angle) end,
         GetGroundHeight=ground,
@@ -117,6 +129,29 @@ for _,change in ipairs({7,-14,0}) do
     local _,tipY=world("Sens1",0,0,0)
     assert(abs(tipY-original-change)<0.02,"failed to adapt to a change in ground height")
 end
+-- Exercise the actual pose writer and mesh, with synthetic Recoil ray hits.
+local function contact(expected)
+    changedAt=frame
+    advance(6,0,0,0)
+    local _,tipY=world("Sens1",0,0,0)
+    assert(abs(tipY-original-expected)<0.02,"collision contact mismatch "..(tipY-original))
+end
+roof,kind=20,"unit"
+contact(20)
+roof=48
+contact(0)
+roof,carried=15,99
+contact(0)
+carried,cloaked=nil,true
+contact(0)
+cloaked,env.UnitDefs[7].canFly=false,true
+contact(0)
+env.UnitDefs[7].canFly,kind=false,"feature"
+contact(15)
+blocked=true
+contact(0)
+roof=nil
+contact(0)
 local ik=dofile("scripts/strider_ik.lua")
 local chain=ik.leg({0,0,0},{0,-54,0},{0,-41,0},{0,-42,0},0,0)
 chain.y=0

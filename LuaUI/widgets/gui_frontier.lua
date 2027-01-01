@@ -306,9 +306,19 @@ function widget:DrawScreen()
         label(state,x+10*s,top-91*s,12*s,accent)
     end
     if ammo then label("Ammo "..math.ceil(ammo),x+10*s,top-92*s,12*s,dim) end
+    if def.name=="csniper" then
+        local pull=Spring.GetUnitRulesParam(id,"jw_tow") or -1
+        if pull>=0 then
+            label(pull==0 and "Cable slack" or "Cable load  "..pull.."%",x+10*s,top-91*s,12*s,accent)
+        end
+    end
     for i,cmd in ipairs(actions) do
         local name,disabled,tip,hangar=readable[cmd.name] or cmd.name,cmd.disabled,cmd.tooltip,nil
-        if cmd.id==CMD.ONOFF and def.name=="comendbonker" then
+        if def.name=="csniper" and cmd.id==CMD.LOAD_UNITS then
+            name,tip="Harpoon","Hook remains or infantry. Heavy loads can pull you downhill."
+        elseif def.name=="csniper" and cmd.id==CMD.UNLOAD_UNITS then
+            name,tip="Release","Drive near the destination and drop the load where it trails. Release remains within 420 of an Industrial Complex."
+        elseif cmd.id==CMD.ONOFF and def.name=="comendbonker" then
             local stage=Spring.GetUnitRulesParam(id,"jw_hangar") or 0
             name=({[0]="Arm", "Warning", "Confirm", "Deploying", "Deployed"})[stage]
             disabled=stage==1 or stage>=3

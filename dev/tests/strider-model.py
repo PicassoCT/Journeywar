@@ -1,13 +1,15 @@
-"""Feed the actual Strider mesh and piece hierarchy to the light Lua pose check."""
+"""Feed the actual model hierarchy to the Strider or salvage Lua checks."""
 import json
 from pathlib import Path
 import struct
 import subprocess
+import sys
 
 root = Path(__file__).resolve().parents[2]
 if not (root / "objects3d/strider.s3o").exists():
     root = Path(__file__).resolve().parents[1] / "games/Journeywar.sdd"
-model = (root / "objects3d/strider.s3o").read_bytes()
+test = "salvage.lua" if sys.argv[1:] == ["--salvage"] else "strider-pose.lua"
+model = (root / ("objects3d/csniper.s3o" if test == "salvage.lua" else "objects3d/strider.s3o")).read_bytes()
 lua = ["local pieces = {}"]
 
 
@@ -29,5 +31,5 @@ def read_piece(address, parent=None):
 
 
 read_piece(struct.unpack_from("<I", model, 36)[0])
-lua.append(Path(__file__).with_name("strider-pose.lua").read_text())
+lua.append(Path(__file__).with_name(test).read_text())
 subprocess.run(["lua5.2", "-"], cwd=root, input="\n".join(lua), text=True, check=True)

@@ -2,8 +2,8 @@ local unitName = "cbbind"
 
 local unitDef = {
 
-  name               = "Idustrial Complex",
-  description = "recycles retrieved Remains. <Scrap Recycling Building>",
+  name               = "Industrial Complex",
+  description = "Recycles loose remains within 420. Release the harpoon to let the crane collect them.",
   objectName         = "bbind.s3o",
   script = "bbind.lua",
   buildPic = "cbbind.png",
@@ -50,6 +50,7 @@ CanAttack = false,
 CanGuard = false,
 CanAssist=false;
 CanMove = false,
+releaseHeld = true,
 CanPatrol = false,
 CanStop = true,
 LeaveTracks = false, 

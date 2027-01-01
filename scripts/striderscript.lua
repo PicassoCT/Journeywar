@@ -28,6 +28,29 @@ local function approach(value, goal, step)
     return value+max(-step,min(step,goal-value))
 end
 
+-- A downward trace uses Recoil's transformed collision shapes, including
+-- offset and rotated boxes. A footprint rectangle would bridge empty space.
+local STEP_UP = 30
+local function supportHeight(x,z)
+    local soil = Spring.GetGroundHeight(x,z)
+    local top = soil+96
+    local hits = Spring.TraceRayBetweenPositions(x,top,z,x,soil,z,"both")
+    for i=1,#hits do
+        local hit = hits[i]
+        local y,id = top-hit[1],hit[2]
+        if y>soil and y<=soil+STEP_UP then
+            if hit[3]=="feature" then
+                if Spring.GetFeatureBlocking(id) then return y end
+            elseif id~=unitID and Spring.GetUnitBlocking(id) and not Spring.GetUnitTransporter(id)
+                and not Spring.GetUnitIsCloaked(id) and Spring.GetUnitIsDead(id)==false then
+                local def = UnitDefs[Spring.GetUnitDefID(id)]
+                if def and not def.canFly then return y end
+            end
+        end
+    end
+    return soil
+end
+
 -- All movement, idle breathing, looking around and cannon recoil share one
 -- pose writer. A stopped chassis can still turn, settle or stand on moving soil.
 local function updatePose(origin,born,frame,x,y,z,fx,fz)
@@ -41,7 +64,7 @@ local function updatePose(origin,born,frame,x,y,z,fx,fz)
         gait.frame, gait.swing = nil, nil
         walking, dt = false, 1
     else
-        walking, dt = IK.step(gait,frame,cx,cz,fx,fz,Spring.GetGroundHeight)
+        walking, dt = IK.step(gait,frame,cx,cz,fx,fz,supportHeight)
     end
     if walking or moving or carried then lastActivity=frame end
     local idle = frame-lastActivity
